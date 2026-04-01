@@ -1,8 +1,13 @@
-# Architecture
+# 🏗️ Architecture
 
-Logitune is a Qt 6 / QML application that communicates with Logitech HID++ 2.0 devices through the Linux hidraw subsystem. This page documents the system design, signal flow, protocol layer, and key architectural decisions.
+**Logitune** is a **Qt 6 / QML** application that communicates with Logitech **HID++ 2.0** devices through the Linux **hidraw** subsystem. This page documents the system design, signal flow, protocol layer, and key architectural decisions.
 
-## System Overview
+## 🗺️ System Overview
+
+<p align="center">
+  <img src="images/settings-page.jpeg" width="600" alt="Logitune Settings page">
+  <br><sub>The Settings page — one of four sidebar-navigated views</sub>
+</p>
 
 ```mermaid
 graph TB
@@ -91,22 +96,23 @@ graph TB
     TM --> DM_model
 ```
 
-### Two Static Libraries
+### 📦 Two Static Libraries
 
-The project is split into two static libraries:
+The project is split into **two static libraries**:
 
 | Library | Contents | Dependencies |
-|---------|----------|-------------|
-| `logitune-core` | DeviceManager, HID++ protocol, ProfileEngine, ActionExecutor, device descriptors, desktop integration, input injection, logging | Qt6::Core, Qt6::DBus, libudev |
-| `logitune-app-lib` | AppController, models (DeviceModel, ButtonModel, ActionModel, ProfileModel), TrayManager, QML module, dialogs | logitune-core, Qt6::Quick, Qt6::Widgets |
+|:--------|:---------|:-------------|
+| 🔧 `logitune-core` | DeviceManager, [HID++ protocol](HID++-Protocol), ProfileEngine, ActionExecutor, device descriptors, [desktop integration](Adding-a-Desktop-Environment), input injection, logging | Qt6::Core, Qt6::DBus, libudev |
+| 🎨 `logitune-app-lib` | AppController, models (DeviceModel, ButtonModel, ActionModel, ProfileModel), TrayManager, QML module, dialogs | logitune-core, Qt6::Quick, Qt6::Widgets |
 
-This split allows tests to link against `logitune-core` and `logitune-app-lib` without pulling in the executable's `main()`.
+> [!TIP]
+> This split allows tests to link against `logitune-core` and `logitune-app-lib` without pulling in the executable's `main()`. See [Testing](Testing) for details.
 
-## Signal Flow
+## ⚡ Signal Flow
 
-### Window Focus Change -> Profile Switch -> Hardware Commands
+### 🔄 Window Focus Change -> Profile Switch -> Hardware Commands
 
-This is the central flow of the application. When the user switches to a different window, the active profile changes and hardware settings are updated.
+This is the **central flow** of the application. When the user switches to a different window, the active profile changes and hardware settings are updated.
 
 ```mermaid
 sequenceDiagram
@@ -157,20 +163,24 @@ sequenceDiagram
     AC->>PM: setHwActiveByProfileName(profileName)
 ```
 
-### Key Design Decision: Display vs Hardware Profile
+### 🎯 Key Design Decision: Display vs Hardware Profile
 
-The ProfileEngine maintains two independent profile pointers:
+> [!IMPORTANT]
+> The **ProfileEngine** maintains two independent profile pointers:
+>
+> - **displayProfile** — the profile the user is currently viewing/editing in the UI
+> - **hardwareProfile** — the profile currently applied to the device hardware
+>
+> These can differ. When the user clicks a profile tab, only the display profile changes (UI updates, no hardware writes). When the focused window changes, the hardware profile changes (hardware writes, and if the user was viewing a different tab, the UI stays on that tab).
 
-- **displayProfile** — the profile the user is currently viewing/editing in the UI
-- **hardwareProfile** — the profile currently applied to the device hardware
+This prevents **accidental hardware writes** when the user is just browsing profiles.
 
-These can differ. When the user clicks a profile tab, only the display profile changes (UI updates, no hardware writes). When the focused window changes, the hardware profile changes (hardware writes, and if the user was viewing a different tab, the UI stays on that tab).
+## 🔌 HID++ Protocol Layer
 
-This prevents accidental hardware writes when the user is just browsing profiles.
+> [!NOTE]
+> For the full protocol deep dive, see the dedicated [HID++ Protocol](HID++-Protocol) page.
 
-## HID++ Protocol Layer
-
-### Stack
+### 📚 Stack
 
 ```mermaid
 graph TB
@@ -197,9 +207,9 @@ graph TB
     HR --> hidraw
 ```
 
-### Feature Discovery
+### 🔍 Feature Discovery
 
-On device connect, `FeatureDispatcher::enumerate()` queries the Root feature (0x0000) to build a feature index table:
+On device connect, `FeatureDispatcher::enumerate()` queries the **Root feature** (0x0000) to build a feature index table:
 
 ```mermaid
 sequenceDiagram
@@ -216,29 +226,30 @@ sequenceDiagram
     end
 ```
 
-The feature table maps `FeatureId` enums to device-assigned 8-bit indices. For example, `FeatureId::AdjustableDPI (0x2201)` might map to index `0x07` on one device and `0x09` on another. All subsequent calls use the resolved index.
+The feature table maps **`FeatureId`** enums to device-assigned 8-bit indices. For example, `FeatureId::AdjustableDPI (0x2201)` might map to index `0x07` on one device and `0x09` on another. All subsequent calls use the resolved index.
 
 Known features (from `HidppTypes.h`):
 
 | Feature | ID | Description |
-|---------|-----|-------------|
-| Root | `0x0000` | Feature discovery |
-| FeatureSet | `0x0001` | List all features |
-| DeviceName | `0x0005` | Read device name string |
-| BatteryUnified | `0x1004` | Battery level and charging status |
-| ChangeHost | `0x1814` | Easy-Switch host info |
-| ReprogControlsV4 | `0x1b04` | Button diversion and remapping |
-| SmartShift | `0x2110` | SmartShift ratchet/freespin control |
-| HiResWheel | `0x2121` | Scroll wheel mode and ratchet |
-| ThumbWheel | `0x2150` | Thumb wheel diversion and direction |
-| AdjustableDPI | `0x2201` | DPI range and current value |
-| GestureV2 | `0x6501` | Gesture engine (reserved) |
+|:--------|:---|:------------|
+| 🏠 Root | `0x0000` | Feature discovery |
+| 📋 FeatureSet | `0x0001` | List all features |
+| 🏷️ DeviceName | `0x0005` | Read device name string |
+| 🔋 BatteryUnified | `0x1004` | Battery level and charging status |
+| 🔌 ChangeHost | `0x1814` | Easy-Switch host info |
+| 🔀 ReprogControlsV4 | `0x1b04` | Button diversion and remapping |
+| ⚙️ SmartShift | `0x2110` | SmartShift ratchet/freespin control |
+| 📜 HiResWheel | `0x2121` | Scroll wheel mode and ratchet |
+| 🔄 ThumbWheel | `0x2150` | Thumb wheel diversion and direction |
+| 🎚️ AdjustableDPI | `0x2201` | DPI range and current value |
+| 🖐️ GestureV2 | `0x6501` | Gesture engine (reserved) |
 
-### Command Queue
+### 📨 Command Queue
 
-The CommandQueue exists to solve a specific problem: **HwError flooding**.
+The **CommandQueue** exists to solve a specific problem: **HwError flooding**.
 
-When a profile switch happens, Logitune needs to send many HID++ commands in rapid succession (divert 6 buttons + set DPI + set SmartShift + set scroll config + set thumb wheel = ~10 commands). Sending them all at once causes `HwError` (error code `0x04`) responses because the device's internal command processor cannot keep up.
+> [!WARNING]
+> When a profile switch happens, Logitune needs to send many HID++ commands in rapid succession (~10 commands). Sending them all at once causes `HwError` (error code `0x04`) responses because the device's internal command processor cannot keep up.
 
 ```mermaid
 sequenceDiagram
@@ -275,14 +286,16 @@ sequenceDiagram
 
 Key properties:
 
-- **10ms inter-command delay** (`kInterCommandDelayMs = 10`) — enough for the device to process each command
-- **3 retries** (`kMaxRetries = 3`) with 50ms retry delay
-- **Main thread only** — uses `QTimer`, no mutex needed, no fd contention with `QSocketNotifier`
-- **Created after feature enumeration** — the command queue is instantiated inside `enumerateAndSetup()` after the feature table is populated
+| Property | Value | Details |
+|:---------|:------|:--------|
+| ⏱️ **Inter-command delay** | `10ms` (`kInterCommandDelayMs = 10`) | Enough for the device to process each command |
+| 🔁 **Retries** | 3 (`kMaxRetries = 3`) | With 50ms retry delay |
+| 🧵 **Threading** | Main thread only | Uses `QTimer`, no mutex needed, no fd contention with `QSocketNotifier` |
+| 📍 **Creation** | After feature enumeration | Instantiated inside `enumerateAndSetup()` after the feature table is populated |
 
-### Async Response Matching
+### 🔗 Async Response Matching
 
-`FeatureDispatcher::callAsync()` uses a rotating `softwareId` (1-15) to match responses to requests:
+`FeatureDispatcher::callAsync()` uses a rotating **`softwareId`** (1-15) to match responses to requests:
 
 ```mermaid
 sequenceDiagram
@@ -306,16 +319,16 @@ sequenceDiagram
     Note over FD: Remove pending callback
 ```
 
-The `softwareId` field (lower 4 bits of byte[3] in HID++ reports) distinguishes responses from notifications:
+> [!CAUTION]
+> The **`softwareId`** field (lower 4 bits of byte[3] in HID++ reports) distinguishes responses from notifications:
+> - **softwareId = 0** — unsolicited notification from the device (battery change, button press, wheel rotation)
+> - **softwareId 1-15** — response to a specific request sent by the host
+>
+> Without this, async responses from thumb wheel `SetReporting` were being misinterpreted as thumb wheel rotation events (the **"delta=256 bug"**).
 
-- **softwareId = 0** — unsolicited notification from the device (battery change, button press, wheel rotation)
-- **softwareId 1-15** — response to a specific request sent by the host
+## 📂 Profile System
 
-This was a critical fix: without it, async responses from thumb wheel SetReporting were being misinterpreted as thumb wheel rotation events (the "delta=256 bug").
-
-## Profile System
-
-### Profile Struct
+### 🗄️ Profile Struct
 
 ```cpp
 struct Profile {
@@ -335,7 +348,7 @@ struct Profile {
 };
 ```
 
-### ProfileEngine
+### 🔄 ProfileEngine
 
 ```mermaid
 graph TB
@@ -363,19 +376,19 @@ graph TB
     Hardware --> Cache
 ```
 
-### Profile Lifecycle
+### 🔄 Profile Lifecycle
 
-1. **Device connects** — `onDeviceSetupComplete()` creates the profile directory under `~/.config/Logitune/devices/<serial>/profiles/`
-2. **First connect** — seeds `default.conf` from current device hardware state (DPI, SmartShift, scroll config, button defaults from descriptor, default gestures)
-3. **Profile load** — `setDeviceConfigDir()` scans the directory for `.conf` files and loads them into the in-memory cache
-4. **Focus change** — `profileForApp(wmClass)` looks up the app binding; if none found, returns "default"
-5. **Hardware apply** — `applyProfileToHardware()` sends all profile settings via CommandQueue
-6. **User edit** — UI changes go through DeviceModel -> AppController -> ProfileEngine cache -> disk save
-7. **Cache vs disk** — the cache is the source of truth during runtime; saves to disk are immediate but loads only happen at startup
+1. 🔌 **Device connects** — `onDeviceSetupComplete()` creates the profile directory under `~/.config/Logitune/devices/<serial>/profiles/`
+2. 🌱 **First connect** — seeds `default.conf` from current device hardware state (DPI, SmartShift, scroll config, button defaults from descriptor, default gestures)
+3. 📂 **Profile load** — `setDeviceConfigDir()` scans the directory for `.conf` files and loads them into the in-memory cache
+4. 🔍 **Focus change** — `profileForApp(wmClass)` looks up the app binding; if none found, returns `"default"`
+5. ⚡ **Hardware apply** — `applyProfileToHardware()` sends all profile settings via **CommandQueue**
+6. ✏️ **User edit** — UI changes go through DeviceModel -> AppController -> ProfileEngine cache -> disk save
+7. 💾 **Cache vs disk** — the cache is the source of truth during runtime; saves to disk are immediate but loads only happen at startup
 
-### ProfileDelta
+### 📊 ProfileDelta
 
-The `ProfileDelta` struct tracks which fields changed between two profiles:
+The **`ProfileDelta`** struct tracks which fields changed between two profiles:
 
 ```cpp
 struct ProfileDelta {
@@ -387,11 +400,17 @@ struct ProfileDelta {
 };
 ```
 
-This enables future optimizations where only changed settings are sent to hardware during profile switches.
+> [!TIP]
+> This enables future optimizations where only changed settings are sent to hardware during profile switches.
 
-## MVVM Pattern
+## 🎨 MVVM Pattern
 
-Logitune uses a Model-View-ViewModel pattern where C++ models serve as the ViewModel layer between QML views and core logic.
+Logitune uses a **Model-View-ViewModel** pattern where C++ models serve as the ViewModel layer between QML views and core logic.
+
+<p align="center">
+  <img src="images/point-scroll-page.jpeg" width="600" alt="Point & Scroll page">
+  <br><sub>Point & Scroll page — QML view bound to DeviceModel properties</sub>
+</p>
 
 ```mermaid
 graph LR
@@ -433,47 +452,47 @@ graph LR
     AC --> AE
 ```
 
-### Model Roles
+### 📋 Model Roles
 
 **DeviceModel** — QObject singleton exposed to QML. Provides:
 
-- Device state (connected, name, battery, connection type)
-- Settings (DPI, SmartShift, scroll, thumb wheel)
-- Device descriptor info (images, hotspots, Easy-Switch slots)
-- Display values that may differ from hardware (when viewing non-active profile)
-- Logging control (enable/disable, bug report)
+- 🔌 Device state (connected, name, battery, connection type)
+- ⚙️ Settings (DPI, SmartShift, scroll, thumb wheel)
+- 🖱️ Device descriptor info (images, hotspots, Easy-Switch slots)
+- 📊 Display values that may differ from hardware (when viewing non-active profile)
+- 📝 Logging control (enable/disable, bug report)
 
 **ButtonModel** — `QAbstractListModel` with roles:
 
 | Role | Type | Description |
-|------|------|-------------|
+|:-----|:-----|:------------|
 | `ButtonIdRole` | int | Button index (0-7) |
 | `ButtonNameRole` | QString | Display name from device descriptor |
 | `ActionNameRole` | QString | Current action display name |
-| `ActionTypeRole` | QString | Action type: "default", "keystroke", "gesture-trigger", etc. |
+| `ActionTypeRole` | QString | Action type: `"default"`, `"keystroke"`, `"gesture-trigger"`, etc. |
 
 **ActionModel** — `QAbstractListModel` catalog of available actions:
 
 | Role | Type | Description |
-|------|------|-------------|
+|:-----|:-----|:------------|
 | `NameRole` | QString | Display name (e.g., "Copy") |
 | `DescriptionRole` | QString | Help text |
-| `ActionTypeRole` | QString | "default", "keystroke", "app-launch", etc. |
+| `ActionTypeRole` | QString | `"default"`, `"keystroke"`, `"app-launch"`, etc. |
 | `PayloadRole` | QString | Keystroke combo or app command |
 
 **ProfileModel** — `QAbstractListModel` for the profile tab bar:
 
 | Role | Type | Description |
-|------|------|-------------|
+|:-----|:-----|:------------|
 | `NameRole` | QString | Profile display name |
 | `IconRole` | QString | Application icon name |
 | `WmClassRole` | QString | Window manager class for app binding |
 | `IsActiveRole` | bool | User's selected tab |
 | `IsHwActiveRole` | bool | Currently active on hardware |
 
-### Model Registration
+### 🔧 Model Registration
 
-Models are registered as QML singletons in `main.cpp`:
+Models are registered as **QML singletons** in `main.cpp`:
 
 ```cpp
 qmlRegisterSingletonInstance("Logitune", 1, 0, "DeviceModel",  controller.deviceModel());
@@ -482,9 +501,9 @@ qmlRegisterSingletonInstance("Logitune", 1, 0, "ActionModel",  controller.action
 qmlRegisterSingletonInstance("Logitune", 1, 0, "ProfileModel", controller.profileModel());
 ```
 
-## Desktop Integration
+## 🖥️ Desktop Integration
 
-### Interface Hierarchy
+### 📐 Interface Hierarchy
 
 ```mermaid
 classDiagram
@@ -516,9 +535,12 @@ classDiagram
     IDesktopIntegration <|-- GenericDesktop
 ```
 
-### KDE Focus Tracking
+> [!NOTE]
+> For a complete guide on adding new desktop environment support, see [Adding a Desktop Environment](Adding-a-Desktop-Environment).
 
-KDeDesktop uses a KWin script to track window focus changes:
+### 🔍 KDE Focus Tracking
+
+**KDeDesktop** uses a KWin script to track window focus changes:
 
 ```mermaid
 sequenceDiagram
@@ -544,13 +566,13 @@ sequenceDiagram
     KDE->>AC: activeWindowChanged(appId, title)
 ```
 
-### Window Identity Resolution
+### 🪪 Window Identity Resolution
 
-A critical problem: the same application can have different identifiers depending on how it's packaged:
-
-- Zoom: `resourceClass="zoom"`, but `.desktop` file is `us.zoom.Zoom.desktop`
-- Firefox Flatpak: `desktopFileName="org.mozilla.firefox"`
-- Native KDE apps: `desktopFileName="org.kde.dolphin"`
+> [!WARNING]
+> A critical problem: the same application can have different identifiers depending on how it's packaged:
+> - Zoom: `resourceClass="zoom"`, but `.desktop` file is `us.zoom.Zoom.desktop`
+> - Firefox Flatpak: `desktopFileName="org.mozilla.firefox"`
+> - Native KDE apps: `desktopFileName="org.kde.dolphin"`
 
 `resolveDesktopFile()` searches these directories:
 
@@ -562,14 +584,14 @@ A critical problem: the same application can have different identifiers dependin
 6. `/var/lib/snapd/desktop/applications`
 
 It matches by:
-1. Last component of the `.desktop` filename (e.g., "Zoom" from "us.zoom.Zoom")
+1. Last component of the `.desktop` filename (e.g., `"Zoom"` from `"us.zoom.Zoom"`)
 2. `StartupWMClass` field in the `.desktop` file
 
 Results are cached in `m_resolveCache` to avoid repeated filesystem scans.
 
-### blockGlobalShortcuts
+### 🔒 blockGlobalShortcuts
 
-During keystroke capture (when the user is pressing a key combo to assign to a button), KDE global shortcuts are temporarily disabled via:
+During **keystroke capture** (when the user is pressing a key combo to assign to a button), KDE global shortcuts are temporarily disabled via:
 
 ```cpp
 QDBusMessage msg = QDBusMessage::createMethodCall(
@@ -579,11 +601,12 @@ msg << block;
 QDBusConnection::sessionBus().call(msg, QDBus::NoBlock);
 ```
 
-This prevents Ctrl+Super+Left (assigned to "switch desktop left") from actually switching desktops while the user is trying to capture it as a button binding.
+> [!TIP]
+> This prevents Ctrl+Super+Left (assigned to "switch desktop left") from actually switching desktops while the user is trying to capture it as a button binding.
 
-## Device Discovery and Connection
+## 🔍 Device Discovery and Connection
 
-### Discovery Flow
+### 🔎 Discovery Flow
 
 ```mermaid
 flowchart TD
@@ -617,30 +640,30 @@ flowchart TD
     CreateQueue --> Signal[emit deviceSetupComplete]
 ```
 
-### Report Descriptor Check
+### 📄 Report Descriptor Check
 
-Before opening a hidraw device, Logitune checks the sysfs report descriptor for the HID++ long report ID (`0x11`). This is critical because:
+> [!IMPORTANT]
+> Before opening a hidraw device, Logitune checks the sysfs **report descriptor** for the HID++ long report ID (`0x11`). This is critical because:
+> - Each HID device exposes **multiple hidraw interfaces** (keyboard, mouse, vendor-specific)
+> - Opening and writing to the wrong interface can **"poison" sibling interfaces**
+> - The sysfs check at `/sys/class/hidraw/hidrawN/device/report_descriptor` avoids this without opening the fd
 
-- Each HID device exposes multiple hidraw interfaces (keyboard, mouse, vendor-specific)
-- Opening and writing to the wrong interface can "poison" sibling interfaces
-- The sysfs check at `/sys/class/hidraw/hidrawN/device/report_descriptor` avoids this without opening the fd
-
-### Bolt Receiver Slot Probing
+### 📡 Bolt Receiver Slot Probing
 
 For receiver connections, Logitune pings device indices 1-6 with a HID++ 2.0 Root feature request. The receiver may respond with:
 
-- HID++ 2.0 long report (success)
-- HID++ 1.0 short report (legacy device)
-- HID++ 1.0 error with code 0x09 (no device on slot)
-- HID++ 2.0 error (device not present)
+- ✅ HID++ 2.0 long report (success)
+- ⚠️ HID++ 1.0 short report (legacy device)
+- ❌ HID++ 1.0 error with code `0x09` (no device on slot)
+- ❌ HID++ 2.0 error (device not present)
 
 If no device is found on any slot, the receiver fd is kept open and a `QSocketNotifier` watches for incoming traffic, indicating a device has connected.
 
-## Disconnect and Reconnect
+## 🔄 Disconnect and Reconnect
 
-### Bolt Receiver DJ Notifications
+### 📡 Bolt Receiver DJ Notifications
 
-When a device disconnects from a Bolt receiver (e.g., turned off, moved out of range), the receiver sends a HID++ 1.0 DeviceConnection notification (register `0x41`):
+When a device disconnects from a Bolt receiver (e.g., turned off, moved out of range), the receiver sends a **HID++ 1.0 DeviceConnection** notification (register `0x41`):
 
 ```mermaid
 sequenceDiagram
@@ -664,30 +687,33 @@ sequenceDiagram
 
 Key details:
 
-- **Soft disconnect** — the hidraw fd stays open. Only logical state (features, command queue, connected flag) is reset.
-- **1500ms debounce** — the device sends multiple DJ notifications during boot, and HID++ calls fail with HwError if sent too early.
-- **Reconnect timer cancellation** — if multiple link-established notifications arrive, only the last one triggers re-enumeration.
+| Aspect | Behavior |
+|:-------|:---------|
+| 🔗 **Soft disconnect** | The hidraw fd **stays open**. Only logical state (features, command queue, connected flag) is reset. |
+| ⏱️ **1500ms debounce** | The device sends multiple DJ notifications during boot, and HID++ calls fail with **HwError** if sent too early. |
+| 🔄 **Reconnect timer cancellation** | If multiple link-established notifications arrive, only the **last one** triggers re-enumeration. |
 
-### Transport Failover
+### 🔃 Transport Failover
 
 When a device is connected via both Bolt and Bluetooth:
 
-1. New hidraw device appears via udev "add" event
+1. New hidraw device appears via udev `"add"` event
 2. DeviceManager pings the current device
 3. If the current device is unresponsive, switches to the new transport
 4. Emits `transportSwitched(newType)`
 
-### Sleep/Wake Detection
+### 💤 Sleep/Wake Detection
 
-`checkSleepWake()` monitors the gap between HID++ responses. If no response has been received for 2 minutes (`kSleepThresholdMs = 120000`), the device is assumed to have been sleeping. On the next response:
+`checkSleepWake()` monitors the gap between HID++ responses. If no response has been received for **2 minutes** (`kSleepThresholdMs = 120000`), the device is assumed to have been sleeping. On the next response:
 
 1. Wait 500ms for the device to fully wake
 2. Re-enumerate features (firmware may have reset state)
 3. Emit `deviceWoke()`
 
-The `touchResponseTime()` method is called before intentional hardware writes to prevent false sleep/wake detection during profile switches.
+> [!NOTE]
+> The `touchResponseTime()` method is called before intentional hardware writes to prevent false sleep/wake detection during profile switches.
 
-## Gesture System
+## 🖐️ Gesture System
 
 The gesture system intercepts raw mouse XY deltas when the gesture button is held down:
 
@@ -708,26 +734,31 @@ stateDiagram-v2
     ExecuteClick --> Idle : Inject keystroke<br/>(Click gesture)
 ```
 
-Direction resolution:
+**Direction resolution:**
 
-- If `|dx| > |dy|`: Left (dx < 0) or Right (dx > 0)
-- If `|dy| > |dx|`: Up (dy < 0) or Down (dy > 0)
-- If neither exceeds threshold (50 units): Click
+| Condition | Direction |
+|:----------|:----------|
+| `\|dx\| > \|dy\|` and `dx < 0` | ⬅️ Left |
+| `\|dx\| > \|dy\|` and `dx > 0` | ➡️ Right |
+| `\|dy\| > \|dx\|` and `dy < 0` | ⬆️ Up |
+| `\|dy\| > \|dx\|` and `dy > 0` | ⬇️ Down |
+| Neither exceeds threshold (50 units) | 🖱️ Click |
 
-The gesture button (CID `0x00C3` on MX Master 3S) is diverted with `rawXY=true`, which causes the device to send `DivertedRawXYEvent` notifications instead of normal mouse movement.
+> [!NOTE]
+> The gesture button (CID `0x00C3` on MX Master 3S) is diverted with `rawXY=true`, which causes the device to send `DivertedRawXYEvent` notifications instead of normal mouse movement.
 
-## Thumb Wheel
+## 🔄 Thumb Wheel
 
-### Mode Processing
+### ⚙️ Mode Processing
 
 The thumb wheel supports four modes:
 
 | Mode | HID++ | Action |
-|------|-------|--------|
-| `scroll` | Not diverted | Native horizontal scroll (no software processing) |
-| `zoom` | Diverted | Ctrl+scroll injection (Ctrl held + vertical scroll event) |
-| `volume` | Diverted | VolumeUp/VolumeDown key injection |
-| `none` | Not diverted | No action |
+|:-----|:------|:-------|
+| 📜 `scroll` | Not diverted | Native horizontal scroll (no software processing) |
+| 🔍 `zoom` | Diverted | Ctrl+scroll injection (Ctrl held + vertical scroll event) |
+| 🔊 `volume` | Diverted | VolumeUp/VolumeDown key injection |
+| ⛔ `none` | Not diverted | No action |
 
 When diverted, the device sends thumb wheel rotation events with raw delta values. These are:
 
@@ -736,13 +767,14 @@ When diverted, the device sends thumb wheel rotation events with raw delta value
 3. **Thresholded** at `kThumbThreshold = 15` to convert continuous rotation into discrete steps
 4. **Executed** as the appropriate action for each step
 
-### Direction Normalization
+### 🧭 Direction Normalization
 
-The MX Master 3S reports `defaultDirection = 0` (positive when left/back), so `thumbWheelDefaultDirection = -1`. Multiplying raw deltas by -1 makes clockwise = positive, which is the natural direction for zoom-in and volume-up.
+> [!TIP]
+> The MX Master 3S reports `defaultDirection = 0` (positive when left/back), so `thumbWheelDefaultDirection = -1`. Multiplying raw deltas by -1 makes **clockwise = positive**, which is the natural direction for zoom-in and volume-up.
 
-## AppController Wiring
+## 🎛️ AppController Wiring
 
-AppController is the central orchestrator. It owns all subsystems and wires them together:
+**AppController** is the central orchestrator. It owns all subsystems and wires them together:
 
 ```mermaid
 graph TB
@@ -782,16 +814,18 @@ graph TB
     end
 ```
 
-### Dependency Injection
+### 💉 Dependency Injection
 
-AppController accepts optional `IDesktopIntegration*` and `IInputInjector*` in its constructor:
+**AppController** accepts optional `IDesktopIntegration*` and `IInputInjector*` in its constructor:
 
 ```cpp
 AppController(IDesktopIntegration *desktop, IInputInjector *injector, QObject *parent = nullptr);
 ```
 
-- If `nullptr` is passed (production), it creates `KDeDesktop` and `UinputInjector` internally
-- In tests, `MockDesktop` and `MockInjector` are injected for deterministic behavior
-- The injected pointers are **not owned** by AppController (raw pointers); internally created ones are held in `unique_ptr`
+| Scenario | Behavior |
+|:---------|:---------|
+| 🏭 **Production** (`nullptr` passed) | Creates `KDeDesktop` and `UinputInjector` internally |
+| 🧪 **Tests** (mocks injected) | Uses `MockDesktop` and `MockInjector` for deterministic behavior |
 
-This is the sole DI point — the rest of the subsystems are value members of AppController, which simplifies lifetime management.
+> [!NOTE]
+> The injected pointers are **not owned** by AppController (raw pointers); internally created ones are held in `unique_ptr`. This is the sole DI point — the rest of the subsystems are **value members** of AppController, which simplifies lifetime management.

@@ -1,10 +1,13 @@
-# Adding a Desktop Environment
+# 🖥️ Adding a Desktop Environment
 
-Logitune uses per-application profiles that switch automatically when window focus changes. This requires desktop environment integration for focus tracking. This guide explains how to add support for a new DE.
+Logitune uses **per-application profiles** that switch automatically when window focus changes. This requires desktop environment integration for focus tracking. This guide explains how to add support for a new DE.
 
-## Interface
+> [!NOTE]
+> For how desktop integration fits into the overall system, see the [Desktop Integration](Architecture#-desktop-integration) section of the [Architecture](Architecture) page.
 
-All desktop integrations implement `IDesktopIntegration` (defined in `src/core/interfaces/IDesktopIntegration.h`):
+## 📐 Interface
+
+All desktop integrations implement **`IDesktopIntegration`** (defined in `src/core/interfaces/IDesktopIntegration.h`):
 
 ```cpp
 class IDesktopIntegration : public QObject {
@@ -22,43 +25,44 @@ signals:
 };
 ```
 
-### Required Methods
+### 📋 Required Methods
 
 | Method | Purpose | When Called |
-|--------|---------|------------|
-| `start()` | Initialize focus tracking (install scripts, connect signals, start polling) | Once, after AppController::init() |
-| `available()` | Return true if this DE is detected and usable | Checked before relying on DE features |
-| `desktopName()` | Human-readable name (e.g., "KDE", "GNOME") | Logging and UI |
-| `detectedCompositors()` | List of detected compositor names | Diagnostics |
-| `blockGlobalShortcuts(bool)` | Temporarily disable global shortcuts during keystroke capture | During KeystrokeCapture QML component |
-| `runningApplications()` | Return list of installed GUI applications | App profile picker dialog |
+|:-------|:--------|:-----------|
+| 🚀 `start()` | Initialize focus tracking (install scripts, connect signals, start polling) | Once, after `AppController::init()` |
+| ✅ `available()` | Return true if this DE is detected and usable | Checked before relying on DE features |
+| 🏷️ `desktopName()` | Human-readable name (e.g., "KDE", "GNOME") | Logging and UI |
+| 🔍 `detectedCompositors()` | List of detected compositor names | Diagnostics |
+| 🔒 `blockGlobalShortcuts(bool)` | Temporarily disable global shortcuts during keystroke capture | During KeystrokeCapture QML component |
+| 📋 `runningApplications()` | Return list of installed GUI applications | App profile picker dialog |
 
-### The Critical Signal
+### ⚡ The Critical Signal
 
 ```cpp
 void activeWindowChanged(const QString &wmClass, const QString &title);
 ```
 
-This signal drives the entire profile switching system. `wmClass` must be a **stable, unique identifier** for the application. On KDE, this is the `.desktop` file's `completeBaseName` (e.g., `org.kde.dolphin`). On other DEs, it might be the X11 `WM_CLASS` or a Wayland `app_id`.
+> [!IMPORTANT]
+> This signal drives the **entire profile switching system**. `wmClass` must be a **stable, unique identifier** for the application. On KDE, this is the `.desktop` file's `completeBaseName` (e.g., `org.kde.dolphin`). On other DEs, it might be the X11 `WM_CLASS` or a Wayland `app_id`.
 
-## Existing Implementations
+## 🔧 Existing Implementations
 
-### KDeDesktop
+### 🖥️ KDeDesktop
 
-The KDE implementation (`src/core/desktop/KDeDesktop.h/cpp`) uses:
+The **KDE** implementation (`src/core/desktop/KDeDesktop.h/cpp`) uses:
 
-1. **KWin Script** — a JavaScript snippet loaded into KWin via D-Bus that calls back on `workspace.windowActivated`
-2. **D-Bus callback** — the script calls `com.logitune.app /FocusWatcher focusChanged(resourceClass, title, desktopFileName)`
-3. **Desktop file resolution** — maps `resourceClass` to canonical `.desktop` file baseName
-4. **kglobalaccel D-Bus** — blocks global shortcuts during keystroke capture
+1. 📜 **KWin Script** — a JavaScript snippet loaded into KWin via D-Bus that calls back on `workspace.windowActivated`
+2. 📡 **D-Bus callback** — the script calls `com.logitune.app /FocusWatcher focusChanged(resourceClass, title, desktopFileName)`
+3. 🔍 **Desktop file resolution** — maps `resourceClass` to canonical `.desktop` file baseName
+4. 🔒 **kglobalaccel D-Bus** — blocks global shortcuts during keystroke capture
 
-### GenericDesktop
+### 🖥️ GenericDesktop
 
 The generic fallback (`src/core/desktop/GenericDesktop.h/cpp`) provides a minimal implementation. It is used when no specific DE is detected.
 
-## Step-by-Step: Adding GNOME Support
+## 🏗️ Step-by-Step: Adding GNOME Support
 
-### Step 1: Create the class
+### 📝 Step 1: Create the class
 
 Create `src/core/desktop/GnomeDesktop.h`:
 
@@ -94,7 +98,7 @@ private:
 } // namespace logitune
 ```
 
-### Step 2: Implement focus tracking
+### 💻 Step 2: Implement focus tracking
 
 Create `src/core/desktop/GnomeDesktop.cpp`:
 
@@ -212,7 +216,7 @@ QVariantList GnomeDesktop::runningApplications() const
 } // namespace logitune
 ```
 
-### Step 3: Focus Tracking Strategies
+### 🔍 Step 3: Focus Tracking Strategies
 
 Different DEs offer different APIs for tracking window focus:
 
@@ -245,34 +249,36 @@ graph TB
 ```
 
 | DE | Recommended Approach | Latency | Reliability |
-|----|---------------------|---------|-------------|
-| KDE Plasma 6 | KWin script D-Bus callback | <10ms | High (event-driven) |
-| GNOME 45+ | Shell.Introspect polling or Extension | ~500ms (poll) / <10ms (extension) | Medium / High |
-| Hyprland | IPC socket subscription | <10ms | High |
-| Sway | IPC subscription | <10ms | High |
-| X11 (any) | `_NET_ACTIVE_WINDOW` via XCB | <10ms | High |
+|:---|:---------------------|:--------|:------------|
+| ✅ KDE Plasma 6 | KWin script D-Bus callback | <10ms | High (event-driven) |
+| ⚠️ GNOME 45+ | Shell.Introspect polling or Extension | ~500ms (poll) / <10ms (extension) | Medium / High |
+| ✅ Hyprland | IPC socket subscription | <10ms | High |
+| ✅ Sway | IPC subscription | <10ms | High |
+| ✅ X11 (any) | `_NET_ACTIVE_WINDOW` via XCB | <10ms | High |
 
-### Step 4: Window Identity Resolution
+### 🪪 Step 4: Window Identity Resolution
 
-The trickiest part of desktop integration is resolving a window to a stable application ID. Different compositors report different identifiers:
+> [!WARNING]
+> The trickiest part of desktop integration is resolving a window to a **stable application ID**. Different compositors report different identifiers:
 
 | Compositor | Identifier | Example |
-|-----------|------------|---------|
+|:-----------|:-----------|:--------|
 | KWin (Wayland) | `desktopFileName` or `resourceClass` | `org.kde.dolphin` or `dolphin` |
 | Mutter (GNOME) | `app-id` (from Wayland) | `org.gnome.Nautilus` |
 | Hyprland | `class` | `firefox` |
 | X11 | `WM_CLASS` (instance, class) | `Navigator`, `firefox` |
 
-Logitune normalizes all of these to a `.desktop` file baseName. The `resolveDesktopFile()` method in `KDeDesktop` does this by:
+Logitune normalizes all of these to a **`.desktop` file baseName**. The `resolveDesktopFile()` method in `KDeDesktop` does this by:
 
 1. Checking `desktopFileName` if the compositor provides it directly
 2. Searching `.desktop` files for a matching filename component
 3. Searching `.desktop` files for a matching `StartupWMClass`
 4. Falling back to the raw identifier
 
-This logic is currently in `KDeDesktop` but is DE-agnostic. Consider extracting it to a shared utility if adding multiple DEs.
+> [!TIP]
+> This logic is currently in `KDeDesktop` but is **DE-agnostic**. Consider extracting it to a shared utility if adding multiple DEs.
 
-### Step 5: Register in AppController
+### 📋 Step 5: Register in AppController
 
 Edit `src/app/AppController.cpp` to select the right desktop integration:
 
@@ -301,7 +307,7 @@ AppController::AppController(IDesktopIntegration *desktop, IInputInjector *injec
 }
 ```
 
-### Step 6: Add to CMakeLists.txt
+### 📦 Step 6: Add to CMakeLists.txt
 
 Edit `src/core/CMakeLists.txt`:
 
@@ -314,9 +320,9 @@ target_sources(logitune-core PRIVATE
 )
 ```
 
-### Step 7: Testing
+### 🧪 Step 7: Testing
 
-The mock infrastructure is already DE-agnostic. `MockDesktop` implements `IDesktopIntegration` and provides `simulateFocus()` to trigger focus changes in tests. No DE-specific test infrastructure is needed.
+The mock infrastructure is already **DE-agnostic**. `MockDesktop` implements `IDesktopIntegration` and provides `simulateFocus()` to trigger focus changes in [tests](Testing). No DE-specific test infrastructure is needed.
 
 However, you should add a test for the detection logic:
 
@@ -327,24 +333,28 @@ TEST(DesktopDetectionTest, GnomeDetected) {
 }
 ```
 
-### Extracting Shared Utilities
+### 🔧 Extracting Shared Utilities
 
-If you are adding a second DE implementation, consider extracting these shared utilities:
+> [!TIP]
+> If you are adding a second DE implementation, consider extracting these shared utilities:
+>
+> 1. **`resolveDesktopFile()`** — `.desktop` file lookup by resourceClass/StartupWMClass
+> 2. **`runningApplications()`** — scanning `.desktop` files for GUI applications
+> 3. **Desktop directory list** — `/usr/share/applications`, Flatpak paths, etc.
+>
+> These could live in a `DesktopUtils` static class or be moved to the `GenericDesktop` base class.
 
-1. **`resolveDesktopFile()`** — `.desktop` file lookup by resourceClass/StartupWMClass
-2. **`runningApplications()`** — scanning `.desktop` files for GUI applications
-3. **Desktop directory list** — `/usr/share/applications`, Flatpak paths, etc.
+## 📝 Outline: Adding Hyprland Support
 
-These could live in a `DesktopUtils` static class or be moved to the `GenericDesktop` base class.
+**Hyprland** is a wlroots-based compositor with a powerful IPC system. Here is a brief outline:
 
-## Outline: Adding Hyprland Support
+| Step | Details |
+|:-----|:--------|
+| 📝 **Class** | `HyprlandDesktop` extending `IDesktopIntegration` |
+| 🔍 **Focus tracking** | Subscribe to Hyprland IPC socket (`$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock`) for `activewindow>>` events |
+| 🪪 **Window identity** | Hyprland reports the `class` property, equivalent to X11 `WM_CLASS`. Run through `resolveDesktopFile()`. |
+| 🔒 **blockGlobalShortcuts** | Use `hyprctl keyword bind` to temporarily unbind all shortcuts, or use `hyprctl dispatch submap` to switch to an empty submap |
+| ✅ **Detection** | Check for `HYPRLAND_INSTANCE_SIGNATURE` environment variable |
 
-Hyprland is a wlroots-based compositor with a powerful IPC system. Here is a brief outline:
-
-1. **Class**: `HyprlandDesktop` extending `IDesktopIntegration`
-2. **Focus tracking**: Subscribe to Hyprland IPC socket (`$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock`) for `activewindow>>` events
-3. **Window identity**: Hyprland reports the `class` property, equivalent to X11 `WM_CLASS`. Run through `resolveDesktopFile()`.
-4. **blockGlobalShortcuts**: Use `hyprctl keyword bind` to temporarily unbind all shortcuts, or use `hyprctl dispatch submap` to switch to an empty submap
-5. **Detection**: Check for `HYPRLAND_INSTANCE_SIGNATURE` environment variable
-
-The Hyprland IPC approach would be event-driven (no polling), making it more efficient than the GNOME polling fallback.
+> [!NOTE]
+> The Hyprland IPC approach would be **event-driven** (no polling), making it more efficient than the GNOME polling fallback.

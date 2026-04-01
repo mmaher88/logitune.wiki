@@ -1,33 +1,33 @@
-# Building
+# 🔨 Building
 
-## Prerequisites
+## 📋 Prerequisites
 
 | Dependency | Version | Notes |
-|-----------|---------|-------|
-| CMake | >= 3.22 | Build system |
-| Ninja | any | Recommended generator (make works too) |
-| C++ compiler | C++20 | GCC 12+ or Clang 15+ |
-| Qt 6 | >= 6.4 | Core, Quick, Svg, DBus, Widgets, Concurrent, Test, QuickTest |
-| libudev | any | Device discovery via udev/hidraw |
-| Google Test | any | Test framework (Ubuntu ships source only — needs manual build) |
-| pkg-config | any | Finds libudev |
+|:-----------|:--------|:------|
+| 🔧 CMake | >= 3.22 | Build system |
+| ⚡ Ninja | any | Recommended generator (make works too) |
+| 💻 C++ compiler | C++20 | GCC 12+ or Clang 15+ |
+| 🎨 Qt 6 | >= 6.4 | Core, Quick, Svg, DBus, Widgets, Concurrent, Test, QuickTest |
+| 🔌 libudev | any | Device discovery via udev/hidraw |
+| 🧪 Google Test | any | Test framework (Ubuntu ships source only — needs manual build) |
+| 📦 pkg-config | any | Finds libudev |
 
-### Qt 6 Modules
+### 🎨 Qt 6 Modules
 
-The project uses these Qt 6 modules (from `CMakeLists.txt`):
+The project uses these **Qt 6** modules (from `CMakeLists.txt`):
 
 ```cmake
 find_package(Qt6 REQUIRED COMPONENTS Core Quick Svg DBus Widgets Concurrent Test QuickTest)
 ```
 
-Plus these QML modules at runtime:
+Plus these **QML modules** at runtime:
 
 - `qml6-module-qtquick`, `qml6-module-qtquick-controls`, `qml6-module-qtquick-layouts`
 - `qml6-module-qtquick-window`, `qml6-module-qtquick-templates`
 - `qml6-module-qtquick-dialogs`, `qml6-module-qt5compat-graphicaleffects`
 - `qml6-module-qttest` (for QML tests)
 
-### Ubuntu 24.04
+### 🐧 Ubuntu 24.04
 
 ```bash
 sudo apt-get install -y \
@@ -46,14 +46,14 @@ sudo apt-get install -y \
 cd /usr/src/googletest && sudo cmake -B build && sudo cmake --build build && sudo cmake --install build
 ```
 
-### Arch Linux
+### 🏔️ Arch Linux
 
 ```bash
 sudo pacman -S cmake ninja qt6-base qt6-declarative qt6-svg qt6-tools \
     qt6-5compat gtest libudev0-shim pkgconf
 ```
 
-## Build from Source
+## 🚀 Build from Source
 
 ```bash
 git clone https://github.com/logitune/logitune.git
@@ -73,34 +73,34 @@ cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -Wno-
 cmake --build build -j$(nproc)
 ```
 
-## Build Commands
+## 🎯 Build Commands
 
-The Makefile provides these targets:
+The **Makefile** provides these targets:
 
 | Command | Description |
-|---------|-------------|
-| `make build` | Build the project (Debug mode) |
-| `make run` | Build and run the app with `--debug` (host only) |
-| `make test` | Run C++ unit/integration tests |
-| `make test-qml` | Run QML component tests |
-| `make test-tray` | Run tray manager tests |
-| `make test-all` | Run all test tiers |
-| `make flatpak-setup` | Install Flatpak SDK (first time, ~2GB) |
-| `make flatpak` | Build and install Flatpak |
-| `make release` | Version bump, tag, Flatpak, GitHub release |
-| `make setup-hooks` | Install git pre-push hook |
-| `make clean` | Remove build artifacts |
-| `make help` | Show all targets |
+|:--------|:------------|
+| `make build` | 🔨 Build the project (Debug mode) |
+| `make run` | ▶️ Build and run the app with `--debug` (host only) |
+| `make test` | 🧪 Run C++ unit/integration tests |
+| `make test-qml` | 🎨 Run QML component tests |
+| `make test-tray` | 🔔 Run tray manager tests |
+| `make test-all` | ✅ Run all test tiers |
+| `make flatpak-setup` | 📀 Install Flatpak SDK (first time, ~2GB) |
+| `make flatpak` | 📦 Build and install Flatpak |
+| `make release` | 🏷️ Version bump, tag, Flatpak, GitHub release |
+| `make setup-hooks` | 🪝 Install git pre-push hook |
+| `make clean` | 🧹 Remove build artifacts |
+| `make help` | ❓ Show all targets |
 
-## CMake Options
+## ⚙️ CMake Options
 
 | Option | Default | Description |
-|--------|---------|-------------|
+|:-------|:--------|:------------|
 | `BUILD_TESTING` | `ON` | Build test binaries |
 | `BUILD_HW_TESTING` | `OFF` | Build hardware integration tests (requires connected device) |
 | `CMAKE_BUILD_TYPE` | `Debug` | `Debug` or `Release` |
 
-## Project Structure
+## 📁 Project Structure
 
 ```
 logitune/
@@ -190,17 +190,18 @@ logitune/
     └── release.yml             # Flatpak bundle on tag push
 ```
 
-## Flatpak Build
+## 📀 Flatpak Build
 
-### First-Time Setup
+### 🛠️ First-Time Setup
 
 ```bash
 make flatpak-setup
 ```
 
-This installs the Flathub remote and the KDE Platform/SDK 6.10 runtime (~2GB download).
+> [!NOTE]
+> This installs the Flathub remote and the **KDE Platform/SDK 6.10** runtime (~2GB download).
 
-### Build
+### 📦 Build
 
 On host (builds and installs locally):
 
@@ -216,36 +217,40 @@ make flatpak
 
 The Flatpak manifest (`com.logitune.Logitune.yml`) configures:
 
-- **Runtime**: `org.kde.Platform` 6.10
-- **D-Bus**: talks to `org.kde.KWin` and `org.kde.kglobalaccel`, owns `com.logitune.app`
-- **Device access**: `--device=all` for hidraw
-- **Host filesystem**: Read-only access to host `.desktop` files for the app profile picker
-- **Config persistence**: `~/.config/Logitune` and `~/.local/share/Logitune` shared between host and sandbox
+| Setting | Value |
+|:--------|:------|
+| 🖥️ **Runtime** | `org.kde.Platform` 6.10 |
+| 🔗 **D-Bus** | Talks to `org.kde.KWin` and `org.kde.kglobalaccel`, owns `com.logitune.app` |
+| 🔌 **Device access** | `--device=all` for hidraw |
+| 📁 **Host filesystem** | Read-only access to host `.desktop` files for the app profile picker |
+| 💾 **Config persistence** | `~/.config/Logitune` and `~/.local/share/Logitune` shared between host and sandbox |
 
-## Devcontainer / GitHub Codespaces
+## 🐳 Devcontainer / GitHub Codespaces
 
-The repository includes a devcontainer configuration for one-click development in VS Code or GitHub Codespaces.
+The repository includes a **devcontainer** configuration for one-click development in VS Code or GitHub Codespaces.
 
-### What's Included
+### 📦 What's Included
 
-The Dockerfile (`/.devcontainer/Dockerfile`) builds an Ubuntu 24.04 container with:
+The Dockerfile (`/.devcontainer/Dockerfile`) builds an **Ubuntu 24.04** container with:
 
-- All build dependencies (Qt 6, CMake, Ninja, GTest, libudev)
-- Development tools (clangd, gdb, fish shell, bat, eza, ripgrep, fzf)
-- Flatpak builder
-- Nerd Font for terminal icons
-- `QT_QPA_PLATFORM=offscreen` for headless testing
+- ✅ All build dependencies (Qt 6, CMake, Ninja, GTest, libudev)
+- ✅ Development tools (clangd, gdb, fish shell, bat, eza, ripgrep, fzf)
+- ✅ Flatpak builder
+- ✅ Nerd Font for terminal icons
+- ✅ `QT_QPA_PLATFORM=offscreen` for headless testing
 
-### VS Code Extensions
+### 🧩 VS Code Extensions
 
 The devcontainer auto-installs:
 
-- `llvm-vs-code-extensions.vscode-clangd` — C++ language server
-- `ms-vscode.cmake-tools` — CMake integration
-- `theqtcompany.qt`, `theqtcompany.qt-qml`, `theqtcompany.qt-cpp` — Qt/QML support
-- `vscode-icons-team.vscode-icons` — file icons
+| Extension | Purpose |
+|:----------|:--------|
+| `llvm-vs-code-extensions.vscode-clangd` | C++ language server |
+| `ms-vscode.cmake-tools` | CMake integration |
+| `theqtcompany.qt` / `qt-qml` / `qt-cpp` | Qt/QML support |
+| `vscode-icons-team.vscode-icons` | File icons |
 
-### Post-Create
+### 🚀 Post-Create
 
 On container creation, `postCreateCommand` runs:
 
@@ -255,17 +260,18 @@ cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS
 cmake --build build -j$(nproc)
 ```
 
-So the project is fully built and ready to test immediately after the container starts.
+> [!TIP]
+> The project is **fully built and ready to test** immediately after the container starts.
 
-### Limitations
+### ⚠️ Limitations
 
-The devcontainer runs headless (`QT_QPA_PLATFORM=offscreen`), so:
+> [!WARNING]
+> The devcontainer runs headless (`QT_QPA_PLATFORM=offscreen`), so:
+> - ✅ All tests run fine (C++, QML, tray)
+> - ❌ You cannot run the GUI application visually
+> - ❌ No hidraw access (no physical device tests)
 
-- All tests run fine (C++, QML, tray)
-- You cannot run the GUI application visually
-- No hidraw access (no physical device tests)
-
-## CI Pipeline
+## 🔄 CI Pipeline
 
 The CI workflow (`.github/workflows/ci.yml`) runs on every push to `master` and every pull request:
 
@@ -293,4 +299,5 @@ graph LR
     E --> F[GitHub Release]
 ```
 
-It builds a `.flatpak` bundle and creates a GitHub Release with auto-generated release notes.
+> [!NOTE]
+> The release workflow builds a `.flatpak` bundle and creates a **GitHub Release** with auto-generated release notes.

@@ -1,12 +1,15 @@
-# HID++ Protocol
+# 🔌 HID++ Protocol
 
-This page is a deep dive into the HID++ 2.0 protocol as implemented in Logitune. It covers report format, feature discovery, the features used, notification handling, and the Bolt receiver protocol.
+This page is a deep dive into the **HID++ 2.0 protocol** as implemented in Logitune. It covers report format, feature discovery, the features used, notification handling, and the Bolt receiver protocol.
 
-## Report Format
+> [!NOTE]
+> For how this protocol layer fits into the overall system, see [Architecture](Architecture).
+
+## 📦 Report Format
 
 HID++ 2.0 uses two report types:
 
-### Short Report (7 bytes)
+### 📄 Short Report (7 bytes)
 
 ```
 Byte:  [0]        [1]           [2]            [3]              [4..6]
@@ -14,7 +17,7 @@ Byte:  [0]        [1]           [2]            [3]              [4..6]
        0x10
 ```
 
-### Long Report (20 bytes)
+### 📄 Long Report (20 bytes)
 
 ```
 Byte:  [0]        [1]           [2]            [3]              [4..19]
@@ -22,18 +25,18 @@ Byte:  [0]        [1]           [2]            [3]              [4..19]
        0x11
 ```
 
-### Field Details
+### 📋 Field Details
 
 | Field | Bits | Description |
-|-------|------|-------------|
+|:------|:-----|:------------|
 | `reportId` | 8 | `0x10` for short, `0x11` for long |
 | `deviceIndex` | 8 | Device slot: `0xFF` for direct (USB/BT), `1-6` for receiver slots |
-| `featureIndex` | 8 | Device-assigned index (NOT the feature ID — resolved via Root feature) |
+| `featureIndex` | 8 | Device-assigned index (**NOT** the feature ID — resolved via Root feature) |
 | `functionId` | 4 (upper) | Function number within the feature (0-15) |
-| `softwareId` | 4 (lower) | Caller identifier for response matching (0 = notification, 1-15 = request) |
+| `softwareId` | 4 (lower) | Caller identifier for response matching (`0` = notification, `1-15` = request) |
 | `params` | 3 or 16 | Function-specific parameters |
 
-### Byte[3] Encoding
+### 🔢 Byte[3] Encoding
 
 Byte[3] packs two 4-bit fields:
 
@@ -41,9 +44,10 @@ Byte[3] packs two 4-bit fields:
 Byte[3] = (functionId << 4) | softwareId
 ```
 
-Example: functionId=2, softwareId=5 -> byte[3] = `0x25`
+> [!TIP]
+> Example: `functionId=2`, `softwareId=5` -> byte[3] = `0x25`
 
-### Error Report
+### ❌ Error Report
 
 An error response has `featureIndex = 0xFF`:
 
@@ -52,20 +56,20 @@ Byte:  [0]    [1]           [2]    [3]              [4]        [5]           [6]
        0x11   deviceIndex   0xFF   featureIndex     funcId     errorCode     0x00
 ```
 
-Error codes (from `HidppTypes.h`):
+**Error codes** (from `HidppTypes.h`):
 
 | Code | Name | Description |
-|------|------|-------------|
-| `0x00` | NoError | Success |
-| `0x01` | Unknown | Unknown error |
-| `0x02` | InvalidArgument | Bad parameter value |
-| `0x03` | OutOfRange | Value out of allowed range |
-| `0x04` | HwError | Hardware error (device busy, command too fast) |
-| `0x05` | Busy | Device is busy processing another command |
-| `0x09` | Unsupported | Feature or function not supported |
-| `0x0B` | InvalidAddress | Invalid memory address |
+|:-----|:-----|:------------|
+| `0x00` | ✅ NoError | Success |
+| `0x01` | ❓ Unknown | Unknown error |
+| `0x02` | ⚠️ InvalidArgument | Bad parameter value |
+| `0x03` | ⚠️ OutOfRange | Value out of allowed range |
+| `0x04` | 🔴 HwError | Hardware error (device busy, command too fast) |
+| `0x05` | ⏳ Busy | Device is busy processing another command |
+| `0x09` | 🚫 Unsupported | Feature or function not supported |
+| `0x0B` | ❌ InvalidAddress | Invalid memory address |
 
-### Logitune Implementation
+### 💻 Logitune Implementation
 
 In `HidppTypes.h`:
 
@@ -86,18 +90,18 @@ struct Report {
 };
 ```
 
-## Feature Discovery
+## 🔍 Feature Discovery
 
-### Root Feature (0x0000)
+### 🏠 Root Feature (0x0000)
 
-Every HID++ 2.0 device supports the Root feature at index 0. It provides `getFeatureID` (function 0):
+Every HID++ 2.0 device supports the **Root feature** at index 0. It provides `getFeatureID` (function 0):
 
 ```
 Request:  featureIndex=0x00, functionId=0, params=[featureId_hi, featureId_lo]
 Response: params[0] = featureIndex (device-assigned), params[1] = featureType
 ```
 
-### Enumeration Flow
+### 🔄 Enumeration Flow
 
 ```mermaid
 sequenceDiagram
@@ -124,16 +128,17 @@ sequenceDiagram
     Note over FD: If response index = 0, feature not supported
 ```
 
-The feature table is stored as `std::unordered_map<FeatureId, uint8_t>`. All subsequent calls use `FeatureDispatcher::call()` or `callAsync()`, which look up the feature index automatically.
+> [!NOTE]
+> The feature table is stored as `std::unordered_map<FeatureId, uint8_t>`. All subsequent calls use `FeatureDispatcher::call()` or `callAsync()`, which look up the feature index automatically.
 
-## Key Features
+## 🔧 Key Features
 
-### Battery Unified (0x1004)
+### 🔋 Battery Unified (0x1004)
 
 **Functions:**
 
 | FunctionId | Name | Params | Response |
-|-----------|------|--------|----------|
+|:-----------|:-----|:-------|:---------|
 | 0 | GetStatus | (none) | level (%), charging status |
 
 **Response parsing:**
@@ -144,16 +149,17 @@ The feature table is stored as `std::unordered_map<FeatureId, uint8_t>`. All sub
 // params[2] = status: 0=discharging, 1-3=charging, 4=charged
 ```
 
-**Notifications:** The device sends battery notifications when the level changes or charging state changes. Same format as GetStatus response.
+> [!TIP]
+> The device sends **battery notifications** when the level changes or charging state changes. Same format as `GetStatus` response.
 
-### ReprogControlsV4 (0x1b04)
+### 🔀 ReprogControlsV4 (0x1b04)
 
-This feature controls button remapping (diversion). When a button is "diverted," the device sends its press/release events to the host software instead of performing the default action.
+This feature controls **button remapping** (diversion). When a button is "diverted," the device sends its press/release events to the host software instead of performing the default action.
 
 **Functions:**
 
 | FunctionId | Name | Params | Response |
-|-----------|------|--------|----------|
+|:-----------|:-----|:-------|:---------|
 | 3 | SetControlReporting | CID_hi, CID_lo, flags | (none significant) |
 | 4 | GetControlReporting | CID_hi, CID_lo | CID, flags |
 
@@ -188,36 +194,38 @@ auto ReprogControls::buildSetDivert(uint16_t controlId, bool divert, bool rawXY)
 **Notifications:**
 
 | FunctionId | Event | Params |
-|-----------|-------|--------|
-| 0 | DivertedButtonEvent | CID_hi, CID_lo (0x0000 = all released) |
+|:-----------|:------|:-------|
+| 0 | DivertedButtonEvent | CID_hi, CID_lo (`0x0000` = all released) |
 | 1 | DivertedRawXYEvent | dx_hi, dx_lo, dy_hi, dy_lo (int16, big-endian) |
 
-The release event sends CID=0 (all buttons released), not the CID of the released button. This is important for gesture resolution — the gesture completes when `controlId == 0`.
+> [!IMPORTANT]
+> The release event sends `CID=0` (**all buttons released**), not the CID of the released button. This is important for gesture resolution — the gesture completes when `controlId == 0`.
 
-### SmartShift (0x2110)
+### ⚙️ SmartShift (0x2110)
 
 **Functions:**
 
 | FunctionId | Name | Params | Response |
-|-----------|------|--------|----------|
+|:-----------|:-----|:-------|:---------|
 | 0 | GetStatus | (none) | mode, autoDisengage, default |
 | 1 | SetStatus | mode, autoDisengage | (none significant) |
 
 **Mode values:**
 
 | Mode | Meaning |
-|------|---------|
-| 1 | Freespin (free-spinning scroll wheel) |
-| 2 | Ratchet / SmartShift active (click-by-click scroll with auto-disengage) |
+|:-----|:--------|
+| 1 | 🔄 Freespin (free-spinning scroll wheel) |
+| 2 | ⚙️ Ratchet / SmartShift active (click-by-click scroll with auto-disengage) |
 
-**autoDisengage:** Threshold (1-255) at which the wheel switches from ratchet to freespin during fast scrolling. Higher = more force needed to trigger freespin.
+> [!TIP]
+> **autoDisengage:** Threshold (1-255) at which the wheel switches from ratchet to freespin during fast scrolling. **Higher = more force** needed to trigger freespin.
 
-### HiResWheel (0x2121)
+### 📜 HiResWheel (0x2121)
 
 **Functions:**
 
 | FunctionId | Name | Params | Response |
-|-----------|------|--------|----------|
+|:-----------|:-----|:-------|:---------|
 | 1 | GetWheelMode | (none) | mode byte |
 | 2 | SetWheelMode | mode byte | (none significant) |
 | 3 | GetRatchetSwitch | (none) | ratchet state |
@@ -231,22 +239,23 @@ Bit 2: invert (0=standard, 1=inverted/natural)
 Bit 3: analytics (reserved)
 ```
 
-Logitune reads the full mode byte and only modifies bits 1 (hiRes) and 2 (invert), preserving the rest.
+> [!NOTE]
+> Logitune reads the full mode byte and **only modifies bits 1** (hiRes) **and 2** (invert), preserving the rest.
 
 **Notifications:**
 
 | FunctionId | Event | Params |
-|-----------|-------|--------|
-| 1 | RatchetSwitch | params[0]: 0=freespin, 1=ratchet |
+|:-----------|:------|:-------|
+| 1 | RatchetSwitch | params[0]: `0`=freespin, `1`=ratchet |
 
 This notification fires when the physical SmartShift button on the mouse is pressed.
 
-### ThumbWheel (0x2150)
+### 🔄 ThumbWheel (0x2150)
 
 **Functions:**
 
 | FunctionId | Name | Params | Response |
-|-----------|------|--------|----------|
+|:-----------|:-----|:-------|:---------|
 | 0 | GetInfo | (none) | resolution, capabilities, defaultDirection |
 | 1 | GetStatus | (none) | divert, invert flags |
 | 2 | SetReporting | divert, invert | (confirmed) |
@@ -272,7 +281,7 @@ params[1]: invert (0x00=normal, 0x01=inverted direction)
 params[0-1]: rotation delta (int16, signed, big-endian)
 ```
 
-#### Direction Normalization
+#### 🧭 Direction Normalization
 
 The MX Master 3S has `defaultDirection = 0`, meaning positive deltas correspond to leftward/backward rotation. Logitune normalizes this:
 
@@ -283,45 +292,47 @@ int normalized = delta * m_deviceManager.thumbWheelDefaultDirection();
 // Multiplying by -1 makes clockwise = positive
 ```
 
-### AdjustableDPI (0x2201)
+### 🎚️ AdjustableDPI (0x2201)
 
 **Functions:**
 
 | FunctionId | Name | Params | Response |
-|-----------|------|--------|----------|
+|:-----------|:-----|:-------|:---------|
 | 0 | GetSensorDpiList | sensorIdx | minDPI, maxDPI, stepDPI |
 | 1 | GetSensorDpi | sensorIdx | currentDPI |
 | 2 | SetSensorDpi | sensorIdx, dpi_hi, dpi_lo | (none significant) |
 
-The MX Master 3S has one sensor (index 0) with range 200-8000 and step 50.
+> [!NOTE]
+> The MX Master 3S has **one sensor** (index 0) with range **200-8000** and step **50**.
 
-### ChangeHost (0x1814)
+### 🔌 ChangeHost (0x1814)
 
 **Functions:**
 
 | FunctionId | Name | Params | Response |
-|-----------|------|--------|----------|
+|:-----------|:-----|:-------|:---------|
 | 0 | GetHostInfo | (none) | hostCount, currentHost |
 | 2 | GetCookies | (none) | cookie bytes (non-zero = paired) |
 
-Used to display Easy-Switch host info. `GetCookies` returns one byte per host slot — a non-zero value indicates the slot is paired with a host.
+Used to display **Easy-Switch** host info. `GetCookies` returns one byte per host slot — a non-zero value indicates the slot is paired with a host.
 
-### DeviceName (0x0005)
+### 🏷️ DeviceName (0x0005)
 
 **Functions:**
 
 | FunctionId | Name | Params | Response |
-|-----------|------|--------|----------|
+|:-----------|:-----|:-------|:---------|
 | 0 | GetNameLength | (none) | name length in bytes |
 | 1 | GetName | offset_hi, offset_lo | up to 13 bytes of name |
 
-The device name is read in 13-byte chunks. For the MX Master 3S, the name is "MX Master 3S" (12 bytes, one chunk).
+> [!TIP]
+> The device name is read in **13-byte chunks**. For the MX Master 3S, the name is `"MX Master 3S"` (12 bytes, one chunk).
 
-## Bolt Receiver Protocol
+## 📡 Bolt Receiver Protocol
 
-### DeviceConnection Notifications (Register 0x41)
+### 🔗 DeviceConnection Notifications (Register 0x41)
 
-When a device connects or disconnects from a Bolt or Unifying receiver, the receiver sends a HID++ 1.0 notification with register `0x41`:
+When a device connects or disconnects from a Bolt or Unifying receiver, the receiver sends a **HID++ 1.0** notification with register `0x41`:
 
 ```
 Byte:  [0]    [1]           [2]    [3]       [4]           [5]        [6]
@@ -334,7 +345,7 @@ Byte:  [0]    [1]           [2]    [3]       [4]           [5]        [6]
 Bit 6: link (0 = established, 1 = not established)
 ```
 
-### Handling in Logitune
+### 🔄 Handling in Logitune
 
 ```mermaid
 stateDiagram-v2
@@ -353,11 +364,13 @@ stateDiagram-v2
 
 Key behavior:
 
-- **Soft disconnect**: The hidraw fd stays open. Only logical state is reset. This allows detecting when the device reconnects on the same receiver.
-- **1500ms debounce**: Multiple DeviceConnection notifications arrive during device boot. Sending HID++ calls too early results in HwError. The 1500ms delay ensures the device is ready.
-- **Timer cancellation**: If multiple "link established" notifications arrive, only the last one triggers re-enumeration.
+| Behavior | Details |
+|:---------|:--------|
+| 🔗 **Soft disconnect** | The hidraw fd **stays open**. Only logical state is reset. This allows detecting when the device reconnects on the same receiver. |
+| ⏱️ **1500ms debounce** | Multiple `DeviceConnection` notifications arrive during device boot. Sending HID++ calls too early results in **HwError**. The 1500ms delay ensures the device is ready. |
+| 🔄 **Timer cancellation** | If multiple "link established" notifications arrive, only the **last one** triggers re-enumeration. |
 
-### Receiver Slot Probing
+### 📡 Receiver Slot Probing
 
 When a Bolt receiver is found but no device is on any slot, Logitune keeps the receiver fd open and watches for incoming traffic:
 
@@ -369,15 +382,16 @@ if (bytes.size() >= 3 && bytes[1] >= 1 && bytes[1] <= 6) {
 }
 ```
 
-## softwareId for Async Response Matching
+## 🔗 softwareId for Async Response Matching
 
-### The Problem
+### ❓ The Problem
 
-When using `callAsync()` (fire-and-forget write), the response arrives later via the `QSocketNotifier` on the hidraw fd. Without a way to distinguish responses from notifications, the response gets misinterpreted.
+When using `callAsync()` (fire-and-forget write), the response arrives later via the `QSocketNotifier` on the hidraw fd. Without a way to distinguish responses from notifications, the response gets **misinterpreted**.
 
-Example bug: thumb wheel SetReporting (`function 0x02`) sends a response with `featureIndex` matching ThumbWheel. If `softwareId` is 0, this looks like a thumb wheel rotation notification with `delta = 256` (the SetReporting confirmation bytes interpreted as rotation).
+> [!CAUTION]
+> **Example bug:** Thumb wheel `SetReporting` (`function 0x02`) sends a response with `featureIndex` matching ThumbWheel. If `softwareId` is 0, this looks like a **thumb wheel rotation notification** with `delta = 256` (the SetReporting confirmation bytes interpreted as rotation). This was the **"delta=256 bug"**.
 
-### The Solution
+### ✅ The Solution
 
 `FeatureDispatcher::callAsync()` assigns a rotating `softwareId` (1-15):
 
@@ -399,7 +413,7 @@ if (report.softwareId != 0) {
 }
 ```
 
-`handleResponse()` looks up the pending callback by softwareId and invokes it:
+`handleResponse()` looks up the pending callback by `softwareId` and invokes it:
 
 ```cpp
 bool FeatureDispatcher::handleResponse(const Report &report) {
@@ -414,9 +428,9 @@ bool FeatureDispatcher::handleResponse(const Report &report) {
 }
 ```
 
-## Error Handling and Retry
+## 🛡️ Error Handling and Retry
 
-### Transport Layer
+### 📡 Transport Layer
 
 `Transport::sendRequest()` implements synchronous send+receive with retry:
 
@@ -437,34 +451,36 @@ flowchart TD
     Retry -->|No| ReturnNone[Return nullopt]
 ```
 
-### CommandQueue Layer
+### 📨 CommandQueue Layer
 
-The CommandQueue adds its own retry logic on top:
+The **CommandQueue** adds its own retry logic on top:
 
-- **3 retries** per command (`kMaxRetries = 3`)
-- **50ms retry delay** (`kRetryDelayMs = 50`)
-- If all retries fail, the command is dropped and the queue moves to the next command
+- 🔁 **3 retries** per command (`kMaxRetries = 3`)
+- ⏱️ **50ms retry delay** (`kRetryDelayMs = 50`)
+- ❌ If all retries fail, the command is dropped and the queue moves to the next command
 
-### Common Error Scenarios
+### ⚠️ Common Error Scenarios
 
 | Scenario | Error | Solution |
-|----------|-------|---------|
-| Commands sent too fast | HwError (0x04) | CommandQueue 10ms pacing |
-| Device sleeping | Timeout / HwError | Sleep/wake detection + re-enumeration |
-| Device disconnected from receiver | Timeout | DeviceConnection notification handling |
-| Wrong hidraw interface | Timeout | sysfs report descriptor check before opening |
-| Feature not supported | Unsupported (0x09) | `hasFeature()` check before calling |
+|:---------|:------|:---------|
+| Commands sent too fast | HwError (`0x04`) | **CommandQueue** 10ms pacing |
+| Device sleeping | Timeout / HwError | **Sleep/wake detection** + re-enumeration |
+| Device disconnected from receiver | Timeout | **DeviceConnection** notification handling |
+| Wrong hidraw interface | Timeout | **sysfs report descriptor** check before opening |
+| Feature not supported | Unsupported (`0x09`) | `hasFeature()` check before calling |
 
-## References
+## 📚 References
 
 These open-source projects were invaluable references for the HID++ protocol:
 
-- **[Solaar](https://github.com/pwr-Solaar/Solaar)** — Python-based Logitech device manager. Comprehensive HID++ implementation with excellent documentation.
-- **[logiops](https://github.com/PixlOne/logiops)** — C++ Logitech device daemon. Good reference for ReprogControls, SmartShift, and gesture handling.
-- **[libratbag](https://github.com/libratbag/libratbag)** — C library for configuring gaming mice. Covers HID++ 1.0 and 2.0.
-- **[Logitech HID++ 2.0 specification](https://lekensteyn.nl/files/logitech/)** — Unofficial protocol documentation collected from various sources.
+| Project | Description |
+|:--------|:------------|
+| 🐍 **[Solaar](https://github.com/pwr-Solaar/Solaar)** | Python-based Logitech device manager. Comprehensive HID++ implementation with excellent documentation. |
+| ⚙️ **[logiops](https://github.com/PixlOne/logiops)** | C++ Logitech device daemon. Good reference for ReprogControls, SmartShift, and gesture handling. |
+| 🖱️ **[libratbag](https://github.com/libratbag/libratbag)** | C library for configuring gaming mice. Covers HID++ 1.0 and 2.0. |
+| 📖 **[HID++ 2.0 specification](https://lekensteyn.nl/files/logitech/)** | Unofficial protocol documentation collected from various sources. |
 
-### Useful Commands for Protocol Debugging
+### 🔧 Useful Commands for Protocol Debugging
 
 ```bash
 # Watch raw HID++ traffic
