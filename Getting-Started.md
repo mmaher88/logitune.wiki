@@ -1,20 +1,36 @@
-# 📚 Getting Started
+# Getting Started
 
-## 📦 Installation
+## Installation
 
-### 📀 Flatpak (Recommended)
+Download the latest package for your distribution from the [Releases](https://github.com/logitune/logitune/releases) page.
 
-Download the latest `.flatpak` bundle from the [Releases](https://github.com/logitune/logitune/releases) page:
+### Ubuntu / Debian
 
 ```bash
-flatpak install --user logitune.flatpak
-flatpak run com.logitune.Logitune
+sudo apt install ./logitune-VERSION_amd64.deb
 ```
 
-> [!NOTE]
-> The Flatpak manifest (`com.logitune.Logitune.yml`) uses the **KDE 6.10** runtime and SDK. It requests access to `--device=all` for **hidraw** and registers the D-Bus name `com.logitune.app` for **KWin** focus tracking.
+### Fedora
 
-### 🔧 From Source
+```bash
+sudo dnf install logitune-VERSION.rpm
+```
+
+### Arch Linux (AUR)
+
+```bash
+makepkg -si
+```
+
+Or using an AUR helper:
+
+```bash
+yay -S logitune
+```
+
+Native packages automatically install udev rules and set device permissions — no manual `udevadm` steps needed.
+
+### From Source
 
 See [Building](Building) for full instructions. The short version:
 
@@ -22,26 +38,25 @@ See [Building](Building) for full instructions. The short version:
 git clone https://github.com/logitune/logitune.git
 cd logitune
 make build
-make run
+make install
 ```
 
-### 🏗️ Arch Linux (AUR)
+## First Run
 
-> [!NOTE]
-> An AUR package is planned for future releases.
+### udev Rules
 
-## 🚀 First Run
+Logitune needs read/write access to hidraw devices and uinput for keystroke injection. The udev rules file (`data/71-logitune.rules`) contains:
 
-### 🔑 udev Rules
-
-Logitune needs **read/write access** to hidraw devices and **uinput** for keystroke injection. A udev rules file is included at `data/71-logitune.rules`:
-
-```bash
+```
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", TAG+="uaccess"
 KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess"
 ```
 
-Install it:
+**If you installed a native package** (`.deb`, `.rpm`, or AUR), the rules are installed and activated automatically — no manual steps needed.
+
+**If you installed from source** (`make install`), the rules are also installed automatically.
+
+**If you built without installing**, install the rules manually:
 
 ```bash
 sudo cp data/71-logitune.rules /etc/udev/rules.d/
@@ -49,25 +64,23 @@ sudo udevadm control --reload-rules
 sudo udevadm trigger
 ```
 
-> [!TIP]
-> The `uaccess` tag grants access to the currently logged-in user **without requiring `root`** or group membership. After installing the rules, unplug and replug your device (or reboot).
+The `uaccess` tag grants access to the currently logged-in user without requiring `root` or group membership. After installing the rules, unplug and replug your device (or reboot).
 
-### 🔍 Permissions Check
+### Permissions Check
 
-If Logitune starts but shows **"No device connected"**:
+If Logitune starts but shows "No device connected":
 
 1. **Check hidraw access**: `ls -la /dev/hidraw*` — your user should have `rw` access to Logitech devices
 2. **Check uinput access**: `ls -la /dev/uinput` — needed for keystroke injection
 3. **Check the device is detected**: Run with `--debug` flag to see device scanning logs
 
 ```bash
+logitune --debug
+# or, if running from the build directory:
 ./build/src/app/logitune --debug
 ```
 
-> [!WARNING]
-> If a previous instance crashed without cleanup, the lock file may prevent Logitune from starting. Delete it manually with `rm /tmp/logitune.lock`.
-
-### 🔒 Single-Instance Guard
+### Single-Instance Guard
 
 Logitune uses a lock file at `$TMPDIR/logitune.lock` to prevent two instances from fighting over the device. If a previous instance crashed without cleanup, delete the lock file manually:
 
@@ -75,46 +88,26 @@ Logitune uses a lock file at `$TMPDIR/logitune.lock` to prevent two instances fr
 rm /tmp/logitune.lock
 ```
 
-## 🖼️ UI Overview
+## UI Overview
 
 The application window is organized into four main areas:
 
-<p align="center">
-  <img src="images/buttons-page.jpeg" width="800" alt="Buttons page with device render and hotspot callouts">
-  <br><em>Buttons page — interactive device render with hotspot callouts for each configurable button</em>
-</p>
-
-<p align="center">
-  <img src="images/point-scroll-page.jpeg" width="800" alt="Point & Scroll page with DPI, SmartShift, and scroll controls">
-  <br><em>Point & Scroll page — DPI slider, SmartShift toggle, hi-res scroll, and thumb wheel mode</em>
-</p>
-
-<p align="center">
-  <img src="images/settings-page.jpeg" width="800" alt="Settings page with device info, toggles, and buttons">
-  <br><em>Settings page — device info, debug logging toggle, and bug report button</em>
-</p>
-
-<p align="center">
-  <img src="images/easy-switch-page.jpeg" width="800" alt="Easy-Switch page with back view and channel list">
-  <br><em>Easy-Switch page — back view of device with paired host channel list</em>
-</p>
-
-### 📋 Sidebar Navigation
+### Sidebar Navigation
 
 A vertical navigation bar on the left with icons for each page:
 
 | Icon | Page | Description |
-|:-----|:-----|:------------|
-| 🖱️ Mouse | **Point & Scroll** | DPI slider, SmartShift toggle/threshold, hi-res scroll, natural scrolling |
-| 🔲 Grid | **Buttons** | Interactive device render with hotspot callouts for each button, plus action picker panel |
-| 🔌 Switch | **Easy-Switch** | View paired hosts, active slot |
-| ⚙️ Gear | **Settings** | Debug logging toggle, bug report button, about info |
+|------|------|-------------|
+| Mouse | **Point & Scroll** | DPI slider, SmartShift toggle/threshold, hi-res scroll, natural scrolling |
+| Grid | **Buttons** | Interactive device render with hotspot callouts for each button, plus action picker panel |
+| Switch | **Easy-Switch** | View paired hosts, active slot |
+| Gear | **Settings** | Debug logging toggle, bug report button, about info |
 
-### 🖱️ Device Render
+### Device Render
 
-The **Buttons** page shows a rendered image of the device (front view by default, side view available). Interactive **hotspots** are overlaid at positions defined by the device descriptor — clicking a hotspot opens the **action picker** for that button.
+The Buttons page shows a rendered image of the device (front view by default, side view available). Interactive hotspots are overlaid at positions defined by the device descriptor — clicking a hotspot opens the action picker for that button.
 
-### 📑 Profile Bar
+### Profile Bar
 
 A horizontal tab bar at the bottom of the window:
 
@@ -124,10 +117,7 @@ A horizontal tab bar at the bottom of the window:
 - The **display** profile (the one you're currently viewing/editing) may differ from the hardware-active profile
 - Click the **+** button to add a new app profile from the list of installed applications
 
-> [!TIP]
-> The **display profile** and **hardware profile** can differ. Browsing profiles in the UI does not change what's running on the device — only window focus changes trigger hardware writes.
-
-### 💾 Settings Storage
+### Settings Storage
 
 Profiles are stored per-device under:
 
@@ -135,35 +125,34 @@ Profiles are stored per-device under:
 ~/.config/Logitune/devices/<device-serial>/profiles/
 ```
 
-Each profile is a `.conf` file (**QSettings INI format**). App bindings are stored in `app-bindings.conf` in the same directory.
+Each profile is a `.conf` file (QSettings INI format). App bindings are stored in `app-bindings.conf` in the same directory.
 
-## 🔔 Tray Icon
+## Tray Icon
 
-Logitune runs as a **tray application** — closing the window hides it to the tray rather than quitting. The tray menu shows:
+Logitune runs as a tray application — closing the window hides it to the tray rather than quitting. The tray menu shows:
 
-- 🔋 **Battery level** — e.g., "Battery: 85%"
-- 👁️ **Show** — brings the window back
-- ❌ **Quit** — exits the application
+- **Battery level** — e.g., "Battery: 85%"
+- **Show** — brings the window back
+- **Quit** — exits the application
 
-> [!NOTE]
-> The application sets `quitOnLastWindowClosed(false)` so the tray icon keeps the event loop alive.
+The application sets `quitOnLastWindowClosed(false)` so the tray icon keeps the event loop alive.
 
-## ⌨️ Command-Line Options
+## Command-Line Options
 
 | Flag | Description |
-|:-----|:------------|
+|------|-------------|
 | `--debug` | Enable debug logging to file and console at startup |
 
-Debug logging can also be toggled at runtime from the **Settings** page.
+Debug logging can also be toggled at runtime from the Settings page.
 
-## ⚡ What Happens at Startup
+## What Happens at Startup
 
-1. 🔒 **Single-instance check** — attempts to acquire `logitune.lock`
-2. 📝 **Log manager init** — sets up Qt logging categories, optional file output
-3. 🛠️ **Crash recovery** — checks for previous unclean shutdown, offers to file a bug report
-4. 🎛️ **AppController init** — creates [DeviceManager](Architecture), [ProfileEngine](Architecture#profile-system), models, wires signals
-5. 🖼️ **QML engine load** — registers model singletons, loads `Main.qml`
-6. 📡 **Start monitoring** — DeviceManager begins udev scanning and [KDE desktop](Adding-a-Desktop-Environment) starts focus tracking
-7. 🔌 **Device connect** — on first hidraw match, enumerates [HID++ features](HID++-Protocol), reads state, creates command queue
-8. 📂 **Profile load** — loads or seeds the default profile, applies settings to hardware
-9. 🔔 **Tray icon** — system tray icon appears with battery info
+1. **Single-instance check** — attempts to acquire `logitune.lock`
+2. **Log manager init** — sets up Qt logging categories, optional file output
+3. **Crash recovery** — checks for previous unclean shutdown, offers to file a bug report
+4. **AppController init** — creates DeviceManager, ProfileEngine, models, wires signals
+5. **QML engine load** — registers model singletons, loads `Main.qml`
+6. **Start monitoring** — DeviceManager begins udev scanning and KDE desktop starts focus tracking
+7. **Device connect** — on first hidraw match, enumerates HID++ features, reads state, creates command queue
+8. **Profile load** — loads or seeds the default profile, applies settings to hardware
+9. **Tray icon** — system tray icon appears with battery info

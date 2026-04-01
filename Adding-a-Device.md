@@ -1,25 +1,20 @@
-# 🖱️ Adding a Device
+# Adding a Device
 
-This guide walks through adding support for a new Logitech **HID++ 2.0** device to Logitune. We use the **MX Master 3S** descriptor as the reference implementation and work through a hypothetical **"MX Anywhere 3S"** as a complete example.
+This guide walks through adding support for a new Logitech HID++ 2.0 device to Logitune. We use the MX Master 3S descriptor as the reference implementation and work through a hypothetical "MX Anywhere 3S" as a complete example.
 
-> [!NOTE]
-> Before starting, make sure you understand the [Architecture](Architecture) and [HID++ Protocol](HID++-Protocol) pages.
-
-## 📋 Prerequisites
+## Prerequisites
 
 Before starting, you need:
 
-| Requirement | Source |
-|:------------|:-------|
-| 🔢 **Product ID (PID)** | `lsusb`, `/sys/class/hidraw/*/device/`, or Solaar |
-| 🔀 **Control IDs (CIDs)** | ReprogControlsV4 feature enumeration |
-| 🎚️ **DPI range** | AdjustableDPI feature |
-| 📋 **Supported features** | Feature enumeration |
-| 🖼️ **Device images** | Front, side, and back photos/renders (PNG) |
+- The device's **Product ID (PID)** — from `lsusb`, `/sys/class/hidraw/*/device/`, or Solaar
+- The device's **Control IDs (CIDs)** — from ReprogControlsV4 feature enumeration
+- The device's **DPI range** — from AdjustableDPI feature
+- The device's **supported features** — from feature enumeration
+- **Device images** — front, side, and back photos/renders (PNG)
 
-## 📝 Step 1: Understand the IDevice Interface
+## Step 1: Understand the IDevice Interface
 
-Every device descriptor implements **`IDevice`** (defined in `src/core/interfaces/IDevice.h`):
+Every device descriptor implements `IDevice` (defined in `src/core/interfaces/IDevice.h`):
 
 ```cpp
 class IDevice {
@@ -44,7 +39,7 @@ public:
 };
 ```
 
-### 🗂️ Key Structs
+### Key Structs
 
 **ControlDescriptor** — describes a button or control:
 
@@ -70,7 +65,7 @@ struct HotspotDescriptor {
 };
 ```
 
-**FeatureSupport** — which [HID++ features](HID++-Protocol#-key-features) the device supports:
+**FeatureSupport** — which HID++ features the device supports:
 
 ```cpp
 struct FeatureSupport {
@@ -84,9 +79,9 @@ struct FeatureSupport {
 };
 ```
 
-## 🔍 Step 2: Find the Device's PIDs and Features
+## Step 2: Find the Device's PIDs and Features
 
-### 🔧 Using hidraw tools
+### Using hidraw tools
 
 List Logitech hidraw devices:
 
@@ -100,7 +95,7 @@ for f in /sys/class/hidraw/hidraw*/device/; do
 done
 ```
 
-### 🐍 Using Solaar
+### Using Solaar
 
 Solaar's command-line interface provides detailed device info:
 
@@ -112,7 +107,7 @@ solaar config <device-name>
 # Shows current settings
 ```
 
-### ⚙️ Using logiops / libratbag
+### Using logiops / libratbag
 
 ```bash
 # logiops debug output shows feature enumeration
@@ -123,7 +118,7 @@ ratbagctl list
 ratbagctl <device> info
 ```
 
-### 📝 Manual HID++ enumeration
+### Manual HID++ enumeration
 
 You can use the Logitune debug log to enumerate features. Connect the new device and run:
 
@@ -131,14 +126,13 @@ You can use the Logitune debug log to enumerate features. Connect the new device
 ./build/src/app/logitune --debug 2>&1 | grep -E "(feature|PID|CID|DPI)"
 ```
 
-> [!TIP]
-> The log output will show all discovered features and their indices.
+The log output will show all discovered features and their indices.
 
-## 🏗️ Step 3: Create the Descriptor
+## Step 3: Create the Descriptor
 
 Create two files in `src/core/devices/`:
 
-### 📄 Header: `MxAnywhere3sDescriptor.h`
+### Header: `MxAnywhere3sDescriptor.h`
 
 ```cpp
 #pragma once
@@ -168,7 +162,7 @@ public:
 } // namespace logitune
 ```
 
-### 💻 Implementation: `MxAnywhere3sDescriptor.cpp`
+### Implementation: `MxAnywhere3sDescriptor.cpp`
 
 ```cpp
 #include "MxAnywhere3sDescriptor.h"
@@ -271,11 +265,11 @@ int MxAnywhere3sDescriptor::easySwitchSlots() const { return 3; }
 } // namespace logitune
 ```
 
-## 🖼️ Step 4: Add Device Images
+## Step 4: Add Device Images
 
 Place device images in `src/app/qml/assets/`:
 
-- `mx-anywhere-3s.png` — front view (used as the main device render on the **Buttons** page)
+- `mx-anywhere-3s.png` — front view (used as the main device render on the Buttons page)
 - `mx-anywhere-3s-side.png` — side view
 - `mx-anywhere-3s-back.png` — back view
 
@@ -291,18 +285,16 @@ RESOURCES
     qml/assets/mx-anywhere-3s-back.png
 ```
 
-### 📏 Image Guidelines
+### Image Guidelines
 
-| Guideline | Recommendation |
-|:----------|:---------------|
-| 📐 **Format** | PNG with transparency |
-| 📏 **Resolution** | High enough for 2x display scaling (~800px wide is good) |
-| 🖱️ **Orientation** | Front view should show the device from the right side, angled slightly |
-| 🎨 **Background** | Transparent |
+- **Format**: PNG with transparency
+- **Resolution**: High enough for 2x display scaling (~800px wide is good)
+- **Orientation**: Front view should show the device from the right side, angled slightly
+- **Background**: Transparent
 
-## 🎯 Step 5: Position Hotspots
+## Step 5: Position Hotspots
 
-Hotspot positions are defined as **fractions of the image dimensions** (0.0 to 1.0). To find the right positions:
+Hotspot positions are defined as fractions of the image dimensions (0.0 to 1.0). To find the right positions:
 
 1. Open the front image in an image editor
 2. Note the pixel coordinates of each button/control center
@@ -329,20 +321,13 @@ QList<HotspotDescriptor> MxMaster3sDescriptor::buttonHotspots() const
 }
 ```
 
-**Scroll hotspots** use negative `buttonIndex` values to indicate they are not buttons:
+Scroll hotspots use negative `buttonIndex` values to indicate they are not buttons:
 
-| Index | Meaning |
-|:------|:--------|
-| `-1` | 📜 Main scroll wheel |
-| `-2` | 🔄 Thumb wheel (horizontal) |
-| `-3` | ⚙️ Scroll wheel side (mode switch area) |
+- `-1` — main scroll wheel
+- `-2` — thumb wheel (horizontal)
+- `-3` — scroll wheel side (mode switch area)
 
-<p align="center">
-  <img src="images/buttons-page.jpeg" width="800" alt="Buttons page with device render and hotspot callouts">
-  <br><em>What a completed device descriptor produces — the Buttons page renders the device image and overlays a hotspot callout for each entry in <code>buttonHotspots()</code></em>
-</p>
-
-## 📋 Step 6: Register in DeviceRegistry
+## Step 6: Register in DeviceRegistry
 
 Edit `src/core/DeviceRegistry.cpp`:
 
@@ -361,7 +346,7 @@ DeviceRegistry::DeviceRegistry() {
 // ... rest unchanged
 ```
 
-## 📦 Step 7: Add to CMakeLists.txt
+## Step 7: Add to CMakeLists.txt
 
 Edit `src/core/CMakeLists.txt` to include the new descriptor source:
 
@@ -373,12 +358,9 @@ target_sources(logitune-core PRIVATE
 )
 ```
 
-## 🧪 Step 8: Testing
+## Step 8: Testing
 
-> [!IMPORTANT]
-> Every new device should have at minimum a **unit test** verifying the descriptor and, ideally, a **hardware test** if you have the physical device.
-
-### 🔬 Unit Test
+### Unit Test
 
 Create a test to verify the descriptor returns valid data:
 
@@ -396,7 +378,7 @@ TEST(DeviceRegistryTest, MxAnywhere3sRegistered) {
 }
 ```
 
-### 🧩 Mock Device Setup
+### Mock Device Setup
 
 Add a helper to `MockDevice` (in `tests/mocks/MockDevice.h`) for the new device:
 
@@ -414,7 +396,7 @@ void setupMxAnywhereControls() {
 }
 ```
 
-### 🔌 Hardware Test
+### Hardware Test
 
 If you have the physical device, enable hardware tests:
 
@@ -424,10 +406,9 @@ cmake --build build
 ./build/tests/hw/logitune-hw-tests
 ```
 
-> [!NOTE]
-> The `HardwareFixture` will detect the device and run integration tests. Make sure the device is connected and awake.
+The `HardwareFixture` will detect the device and run integration tests. Make sure the device is connected and awake.
 
-### ✅ Manual Testing Checklist
+### Manual Testing Checklist
 
 - [ ] Device is detected on Bolt receiver connection
 - [ ] Device is detected on Bluetooth connection
@@ -441,36 +422,34 @@ cmake --build build
 - [ ] Hotspots align with the correct buttons
 - [ ] Disconnect/reconnect works cleanly
 
-## 🔢 Step 9: Notes on PIDs
+## Step 9: Notes on PIDs
 
-> [!WARNING]
-> A single device may have **multiple PIDs**:
-> - **Bolt receiver PID** — reported by the receiver when the device is connected wirelessly via Bolt
-> - **Bluetooth PID** — the PID seen when connected directly via Bluetooth
-> - **USB PID** — if the device supports wired USB connection
+A single device may have multiple PIDs:
 
-For Bolt connections, `DeviceManager` matches by PID first, then falls back to matching by **device name** (read via the [DeviceName HID++ feature](HID++-Protocol#-devicename-0x0005)). So even if the Bolt PID differs from the Bluetooth PID, the device will be found as long as either:
+- **Bolt receiver PID** — reported by the receiver when the device is connected wirelessly via Bolt
+- **Bluetooth PID** — the PID seen when connected directly via Bluetooth
+- **USB PID** — if the device supports wired USB connection
+
+For Bolt connections, `DeviceManager` matches by PID first, then falls back to matching by device name (read via the DeviceName HID++ feature). So even if the Bolt PID differs from the Bluetooth PID, the device will be found as long as either:
 
 1. One of the PIDs is in `productIds()`, or
 2. The device name matches via `DeviceRegistry::findByName()`
 
-> [!TIP]
-> Include **all known PIDs** in `productIds()` for the most reliable matching.
+Include all known PIDs in `productIds()` for the most reliable matching.
 
-## 📖 Reference: MX Master 3S Control Map
+## Reference: MX Master 3S Control Map
 
-For reference, here is the complete control map of the **MX Master 3S**:
+For reference, here is the complete control map of the MX Master 3S:
 
 | CID | Index | Name | Default Action | Configurable |
-|:----|:------|:-----|:---------------|:-------------|
-| `0x0050` | 0 | Left click | `default` | ❌ No |
-| `0x0051` | 1 | Right click | `default` | ❌ No |
-| `0x0052` | 2 | Middle click | `default` | ✅ Yes |
-| `0x0053` | 3 | Back | `default` | ✅ Yes |
-| `0x0056` | 4 | Forward | `default` | ✅ Yes |
-| `0x00C3` | 5 | Gesture button | `gesture-trigger` | ✅ Yes |
-| `0x00C4` | 6 | Shift wheel mode | `smartshift-toggle` | ✅ Yes |
-| `0x0000` | 7 | Thumb wheel | `default` | ✅ Yes |
+|-----|-------|------|---------------|-------------|
+| `0x0050` | 0 | Left click | default | No |
+| `0x0051` | 1 | Right click | default | No |
+| `0x0052` | 2 | Middle click | default | Yes |
+| `0x0053` | 3 | Back | default | Yes |
+| `0x0056` | 4 | Forward | default | Yes |
+| `0x00C3` | 5 | Gesture button | gesture-trigger | Yes |
+| `0x00C4` | 6 | Shift wheel mode | smartshift-toggle | Yes |
+| `0x0000` | 7 | Thumb wheel | default | Yes |
 
-> [!NOTE]
-> Button index 7 (thumb wheel) uses CID `0x0000` because it is a **virtual entry** — the thumb wheel is controlled via the [ThumbWheel feature](HID++-Protocol#-thumbwheel-0x2150) (`0x2150`), not ReprogControlsV4.
+Button index 7 (thumb wheel) uses CID `0x0000` because it is a virtual entry — the thumb wheel is controlled via the ThumbWheel feature (`0x2150`), not ReprogControlsV4.

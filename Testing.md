@@ -1,17 +1,17 @@
-# 🧪 Testing
+# Testing
 
-## 🎯 Test Philosophy
+## Test Philosophy
 
 Logitune tests are **behavioral, not structural**. Tests verify that features work end-to-end through the real signal chains, not that individual functions return specific values. The principle: **tests fail until the feature works**.
 
-> [!IMPORTANT]
-> This means:
-> - Tests exercise `AppController` through its **real signal connections** (not mocked)
-> - Tests simulate **user actions** (focus changes, button presses, UI interactions) and verify the **observable results** (mock injector calls, profile state, model data)
-> - The only mocked components are **hardware boundaries**: `MockDesktop`, `MockInjector`, `MockTransport`, `MockDevice`
-> - Internal implementation details can change freely without breaking tests
+This means:
 
-## 📊 Test Tiers
+- Tests exercise `AppController` through its real signal connections (not mocked)
+- Tests simulate user actions (focus changes, button presses, UI interactions) and verify the observable results (mock injector calls, profile state, model data)
+- The only mocked components are hardware boundaries: `MockDesktop`, `MockInjector`, `MockTransport`, `MockDevice`
+- Internal implementation details can change freely without breaking tests
+
+## Test Tiers
 
 ```mermaid
 graph TB
@@ -40,15 +40,15 @@ graph TB
 ```
 
 | Tier | Binary | Runs In CI | Requires Device | Count |
-|:-----|:-------|:-----------|:----------------|:------|
-| 🔬 C++ Mock | `logitune-tests` | ✅ Yes | ❌ No | ~35 test files |
-| 🎨 QML | `logitune-qml-tests` | ✅ Yes | ❌ No | 13 test files |
-| 🔔 Tray | `logitune-tray-tests` | ✅ Yes | ❌ No | 1 test file |
-| 🔌 Hardware | `logitune-hw-tests` | ❌ No | ✅ Yes (MX Master 3S) | 5 test files |
+|------|--------|-----------|----------------|-------|
+| C++ Mock | `logitune-tests` | Yes | No | ~35 test files |
+| QML | `logitune-qml-tests` | Yes | No | 13 test files |
+| Tray | `logitune-tray-tests` | Yes | No | 1 test file |
+| Hardware | `logitune-hw-tests` | No | Yes (MX Master 3S) | 5 test files |
 
-## ▶️ How to Run
+## How to Run
 
-### ✅ All Tests
+### All Tests
 
 ```bash
 make test-all
@@ -56,7 +56,7 @@ make test-all
 
 This runs all three CI tiers in sequence.
 
-### 🎯 Individual Tiers
+### Individual Tiers
 
 ```bash
 # C++ unit/integration tests
@@ -69,10 +69,9 @@ make test-qml
 make test-tray
 ```
 
-### 🔌 Hardware Tests
+### Hardware Tests
 
-> [!WARNING]
-> Hardware tests require `BUILD_HW_TESTING=ON` and a **connected device**.
+Hardware tests require `BUILD_HW_TESTING=ON` and a connected device:
 
 ```bash
 cmake -B build -DBUILD_HW_TESTING=ON
@@ -82,7 +81,7 @@ cmake --build build
 
 The `HardwareFixture` waits up to 10 seconds for a device to connect. If no device is found, the test fails with a descriptive message.
 
-### 🎯 Running Specific Tests
+### Running Specific Tests
 
 ```bash
 # Run a single test by name
@@ -95,14 +94,13 @@ QT_QPA_PLATFORM=offscreen ./build/tests/logitune-tests --gtest_filter="ThumbWhee
 QT_QPA_PLATFORM=offscreen ./build/tests/logitune-tests --gtest_list_tests
 ```
 
-> [!NOTE]
-> `QT_QPA_PLATFORM=offscreen` is required when running without a display (CI, SSH, containers).
+Note: `QT_QPA_PLATFORM=offscreen` is required when running without a display (CI, SSH, containers).
 
-## 🏗️ Test Infrastructure
+## Test Infrastructure
 
-### 🎛️ AppControllerFixture
+### AppControllerFixture
 
-`tests/helpers/AppControllerFixture.h` is the **primary integration test fixture**. It provides:
+`tests/helpers/AppControllerFixture.h` is the primary integration test fixture. It provides:
 
 ```mermaid
 classDiagram
@@ -134,16 +132,16 @@ classDiagram
 
 **SetUp** creates:
 
-1. 🧪 `MockDesktop` and `MockInjector` (raw pointers, not owned by AppController)
-2. 🎛️ `AppController` with injected mocks
-3. 📁 Temporary profile directory with a seeded `default.conf`
-4. 🖱️ `MockDevice` with MX Master 3S controls
-5. 🧭 Sets `thumbWheelDefaultDirection = 1` (neutral, no direction normalization)
+1. `MockDesktop` and `MockInjector` (raw pointers, not owned by AppController)
+2. `AppController` with injected mocks
+3. Temporary profile directory with a seeded `default.conf`
+4. `MockDevice` with MX Master 3S controls
+5. Sets `thumbWheelDefaultDirection = 1` (neutral, no direction normalization)
 
-**Helper methods:**
+**Helper methods**:
 
 | Method | What it does |
-|:-------|:-------------|
+|--------|-------------|
 | `createAppProfile(wmClass, name, dpi, ...)` | Creates a profile on disk, registers the app binding, adds to ProfileModel |
 | `setProfileButton(name, idx, action)` | Modifies a button action in a cached profile |
 | `setProfileGesture(name, dir, keystroke)` | Sets a gesture keystroke on a cached profile |
@@ -153,10 +151,9 @@ classDiagram
 | `gestureXY(dx, dy)` | Feeds raw gesture deltas |
 | `thumbWheel(delta)` | Feeds a thumb wheel rotation |
 
-> [!NOTE]
-> **Friend access:** `AppControllerFixture` is a `friend` of `AppController`, giving it access to private members for state inspection and direct manipulation (e.g., setting `m_thumbWheelDefaultDirection`).
+**Friend access**: AppControllerFixture is a `friend` of `AppController`, giving it access to private members for state inspection and direct manipulation (e.g., setting `m_thumbWheelDefaultDirection`).
 
-### 🖥️ MockDesktop
+### MockDesktop
 
 Implements `IDesktopIntegration` with:
 
@@ -164,7 +161,7 @@ Implements `IDesktopIntegration` with:
 - `setRunningApps(apps)` — sets the list returned by `runningApplications()`
 - `blockCount()` — tracks how many times `blockGlobalShortcuts()` was called
 
-### ⌨️ MockInjector
+### MockInjector
 
 Implements `IInputInjector` and records all calls:
 
@@ -173,7 +170,7 @@ Implements `IInputInjector` and records all calls:
 - `calls()` — full call log as `QVector<Call>` (method + arg pairs)
 - `clear()` — reset call log
 
-### 📡 MockTransport
+### MockTransport
 
 Implements `ITransport` with:
 
@@ -182,13 +179,13 @@ Implements `ITransport` with:
 - `simulateDisconnect()` — emit `deviceDisconnected` signal
 - `sentRequests()` — log of all sent requests
 
-### 🖱️ MockDevice
+### MockDevice
 
 Implements `IDevice` with all fields as public member variables for direct manipulation:
 
 - `setupMxControls()` — populates the 8 standard MX Master 3S control descriptors
 
-### 📂 ProfileFixture
+### ProfileFixture
 
 A simpler fixture in `tests/helpers/TestFixtures.h` for profile-specific tests. Provides:
 
@@ -196,15 +193,15 @@ A simpler fixture in `tests/helpers/TestFixtures.h` for profile-specific tests. 
 - `makeDefaultProfile()` — returns a pre-populated `Profile` struct
 - `ensureApp()` — creates a static `QCoreApplication` (required for Qt event loop)
 
-## ✍️ Writing a New Test
+## Writing a New Test
 
-### 📝 Example: Testing a New Feature
+### Example: Testing a New Feature
 
-Suppose you've added a new **"DPI shift"** button action that temporarily sets DPI to a low value while held. Here is how you would test it:
+Suppose you've added a new "DPI shift" button action that temporarily sets DPI to a low value while held. Here is how you would test it:
 
-#### 1️⃣ Choose the right fixture
+#### 1. Choose the right fixture
 
-Since this involves AppController signal flow (button press -> action execution), use **`AppControllerFixture`**:
+Since this involves AppController signal flow (button press -> action execution), use `AppControllerFixture`:
 
 ```cpp
 // tests/test_dpi_shift.cpp
@@ -248,7 +245,7 @@ TEST_F(DpiShiftTest, DpiShiftUsesHardwareProfile) {
 } // namespace logitune::test
 ```
 
-#### 2️⃣ Add to CMakeLists.txt
+#### 2. Add to CMakeLists.txt
 
 ```cmake
 # In tests/CMakeLists.txt
@@ -258,49 +255,49 @@ add_executable(logitune-tests
 )
 ```
 
-#### 3️⃣ Run
+#### 3. Run
 
 ```bash
 cmake --build build
 QT_QPA_PLATFORM=offscreen ./build/tests/logitune-tests --gtest_filter="DpiShift*"
 ```
 
-## 🔌 Hardware Tests
+## Hardware Tests
 
 Hardware tests use `HardwareFixture` (`tests/hw/HardwareFixture.h`) which:
 
-1. Creates a **real** `DeviceManager` with a real `DeviceRegistry`
+1. Creates a real `DeviceManager` with a real `DeviceRegistry`
 2. Calls `start()` and waits for `deviceSetupComplete` signal (up to 10 seconds)
 3. Records initial device state (DPI, SmartShift, thumb wheel) in SetUp
-4. **Restores initial state** in TearDown
+4. Restores initial state in TearDown
 
-### 📋 Available Hardware Tests
+### Available Hardware Tests
 
 | File | What it tests |
-|:-----|:-------------|
+|------|--------------|
 | `test_hw_device.cpp` | Device connection, name reading, feature enumeration |
 | `test_hw_features.cpp` | Feature calls: battery, DPI, SmartShift read/write |
 | `test_hw_thumbwheel.cpp` | ThumbWheel divert/undivert, invert, mode switching |
 | `test_hw_settings_readback.cpp` | Write a setting and read it back to verify |
 | `test_hw_sleep_wake.cpp` | Sleep detection and re-enumeration |
 
-### 🔧 HardwareFixture Helpers
+### HardwareFixture Helpers
 
 | Method | Description |
-|:-------|:------------|
+|--------|-------------|
 | `processEvents(ms)` | Spin the Qt event loop for `ms` milliseconds |
 | `setThumbWheelModeAndWait(mode, invert)` | Set mode and wait 100ms for async response |
-| `verifyThumbWheelStatus(divert, invert)` | Read back ThumbWheel status via [HID++](HID++-Protocol) and assert |
+| `verifyThumbWheelStatus(divert, invert)` | Read back ThumbWheel status via HID++ and assert |
 | `isButtonDiverted(controlId)` | Read ReprogControlsV4 reporting state |
 
-## 🎨 QML Tests
+## QML Tests
 
-QML tests use **Qt Quick Test** (`qml6-module-qttest`). Each test file is a `.qml` file that creates the component under test and verifies its behavior.
+QML tests use Qt Quick Test (`qml6-module-qttest`). Each test file is a `.qml` file that creates the component under test and verifies its behavior.
 
-### 📋 Test files
+### Test files
 
 | File | Component |
-|:-----|:----------|
+|------|-----------|
 | `tst_ButtonCallout.qml` | ButtonCallout interactive overlay |
 | `tst_BatteryChip.qml` | Battery level chip display |
 | `tst_Toast.qml` | Toast notification popup |
@@ -315,7 +312,7 @@ QML tests use **Qt Quick Test** (`qml6-module-qttest`). Each test file is a `.qm
 | `tst_EasySwitchPage.qml` | Easy-Switch page |
 | `tst_InfoCallout.qml` | Info callout component |
 
-### 🔄 QML Test Pattern
+### QML Test Pattern
 
 QML tests run with `QT_QPA_PLATFORM=offscreen`. A common pattern wraps the component in an `Item` to provide a parent context:
 
@@ -351,12 +348,13 @@ TestCase {
 }
 ```
 
-> [!TIP]
-> Qt Quick Test's `mouseClick` requires the target item to be within a `Window` or have a valid `parent`. If `mouseClick` fails silently, wrap the component in an `Item` with explicit dimensions.
+### mouseClick Pattern
 
-## 🪝 Pre-Push Hook
+Qt Quick Test's `mouseClick` requires the target item to be within a `Window` or have a valid `parent`. If `mouseClick` fails silently, wrap the component in an `Item` with explicit dimensions.
 
-The `scripts/pre-push` git hook runs **all three test tiers** before allowing a push:
+## Pre-Push Hook
+
+The `scripts/pre-push` git hook runs all three test tiers before allowing a push:
 
 ```mermaid
 graph LR
@@ -377,33 +375,32 @@ Install the hook:
 make setup-hooks
 ```
 
-## 🔄 CI Pipeline
+## CI Pipeline
 
 The GitHub Actions CI workflow (`.github/workflows/ci.yml`) runs on every push to `master` and every pull request:
 
-1. 📦 Install dependencies (Qt 6, GTest, libudev) on Ubuntu 24.04
-2. ⚙️ Configure CMake with Ninja and `BUILD_TESTING=ON`
-3. 🔨 Build all targets
-4. 🧪 Run C++ tests (`logitune-tests`)
-5. 🔔 Run tray tests (`logitune-tray-tests`)
-6. 🎨 Run QML tests (`logitune-qml-tests`)
+1. Install dependencies (Qt 6, GTest, libudev) on Ubuntu 24.04
+2. Configure CMake with Ninja and `BUILD_TESTING=ON`
+3. Build all targets
+4. Run C++ tests (`logitune-tests`)
+5. Run tray tests (`logitune-tray-tests`)
+6. Run QML tests (`logitune-qml-tests`)
 
-> [!NOTE]
-> All tests run with `QT_QPA_PLATFORM=offscreen` (no display server required).
+All tests run with `QT_QPA_PLATFORM=offscreen` (no display server required).
 
-## 📑 Test File Index
+## Test File Index
 
-### 🔬 C++ Tests
+### C++ Tests
 
 | File | What it tests |
-|:-----|:-------------|
+|------|--------------|
 | `test_smoke.cpp` | Basic construction and property access |
 | `test_transport.cpp` | Transport send/receive, report serialization |
 | `test_feature_dispatcher.cpp` | Feature enumeration, call, callAsync |
 | `test_profile_engine.cpp` | Profile load/save, app bindings, diff |
 | `test_action_executor.cpp` | Keystroke parsing, action execution |
 | `test_features.cpp` | Feature-specific param builders and parsers |
-| `test_scroll_features.cpp` | [HiResWheel, SmartShift](HID++-Protocol) feature logic |
+| `test_scroll_features.cpp` | HiResWheel, SmartShift feature logic |
 | `test_button_features.cpp` | ReprogControls divert/undivert |
 | `test_device_discovery.cpp` | isReceiver, isDirectDevice, deviceIndex |
 | `test_device_registry.cpp` | findByPid, findByName, registration |
@@ -414,8 +411,8 @@ The GitHub Actions CI workflow (`.github/workflows/ci.yml`) runs on every push t
 | `test_profile_model.cpp` | ProfileModel add/remove/select, roles |
 | `test_action_model.cpp` | ActionModel catalog, indexForName, payloadForName |
 | `test_device_model.cpp` | DeviceModel display values, settings relay |
-| `test_wmclass_resolution.cpp` | [Desktop file resolution](Adding-a-Desktop-Environment) logic |
-| `test_app_controller.cpp` | [AppController](Architecture) init, wireSignals, device setup |
+| `test_wmclass_resolution.cpp` | Desktop file resolution logic |
+| `test_app_controller.cpp` | AppController init, wireSignals, device setup |
 | `test_profile_switching.cpp` | Focus change triggers profile switch |
 | `test_profile_persistence.cpp` | Profile save/load round-trip |
 | `test_device_reconnect.cpp` | Disconnect/reconnect handling |
