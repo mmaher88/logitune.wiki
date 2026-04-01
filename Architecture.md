@@ -5,8 +5,8 @@
 ## 🗺️ System Overview
 
 <p align="center">
-  <img src="images/settings-page.jpeg" width="600" alt="Logitune Settings page">
-  <br><sub>The Settings page — one of four sidebar-navigated views</sub>
+  <img src="images/buttons-page.jpeg" width="800" alt="Buttons page with device render and hotspot callouts">
+  <br><em>Buttons page — one of four sidebar-navigated views, showing the device render and hotspot callouts</em>
 </p>
 
 ```mermaid
@@ -162,6 +162,11 @@ sequenceDiagram
     
     AC->>PM: setHwActiveByProfileName(profileName)
 ```
+
+<p align="center">
+  <img src="images/point-scroll-detail-panel.jpeg" width="800" alt="Point & Scroll with scroll wheel detail panel open">
+  <br><em>Point & Scroll — the detail panel that opens when writing individual scroll settings through the signal flow above</em>
+</p>
 
 ### 🎯 Key Design Decision: Display vs Hardware Profile
 
@@ -408,8 +413,8 @@ struct ProfileDelta {
 Logitune uses a **Model-View-ViewModel** pattern where C++ models serve as the ViewModel layer between QML views and core logic.
 
 <p align="center">
-  <img src="images/point-scroll-page.jpeg" width="600" alt="Point & Scroll page">
-  <br><sub>Point & Scroll page — QML view bound to DeviceModel properties</sub>
+  <img src="images/buttons-actions-panel.jpeg" width="800" alt="Buttons page with Actions panel open">
+  <br><em>Buttons page — the Actions panel (ActionModel) bound to ButtonsPage.qml via ButtonModel, illustrating the MVVM binding</em>
 </p>
 
 ```mermaid

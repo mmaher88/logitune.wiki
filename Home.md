@@ -22,8 +22,8 @@
 **Logitune** is a native Linux configurator for Logitech **HID++ peripherals**, starting with the **MX Master 3S**. It communicates directly with the device over **hidraw** using the **HID++ 2.0 protocol** — no Solaar, no logiops, no daemon. Just a **Qt 6 / QML** desktop application with a system tray icon.
 
 <p align="center">
-  <img src="images/settings-page.jpeg" width="720" alt="Logitune Settings page">
-  <br><sub>Settings page — debug logging, bug report, about info</sub>
+  <img src="images/buttons-page.jpeg" width="800" alt="Logitune Buttons page with device render and callout hotspots">
+  <br><em>Buttons page — interactive device render with hotspot callouts for each button</em>
 </p>
 
 ## ✨ What It Does
@@ -78,3 +78,35 @@
 
 > [!IMPORTANT]
 > Want to add support for your device or desktop environment? Check out [Adding a Device](Adding-a-Device) and [Adding a Desktop Environment](Adding-a-Desktop-Environment) for step-by-step guides.
+
+## 📸 Screenshots
+
+<p align="center">
+  <img src="images/buttons-page.jpeg" width="800" alt="Buttons page with device render and hotspot callouts">
+  <br><em>Buttons page — interactive device render with labeled hotspots for each configurable button</em>
+</p>
+
+<p align="center">
+  <img src="images/buttons-actions-panel.jpeg" width="800" alt="Buttons page with Actions panel open">
+  <br><em>Buttons page — Actions panel showing the full list of assignable actions</em>
+</p>
+
+<p align="center">
+  <img src="images/point-scroll-page.jpeg" width="800" alt="Point & Scroll page with DPI, SmartShift, and scroll controls">
+  <br><em>Point & Scroll page — DPI slider, SmartShift toggle, hi-res scroll, and thumb wheel mode</em>
+</p>
+
+<p align="center">
+  <img src="images/point-scroll-detail-panel.jpeg" width="800" alt="Point & Scroll page with scroll wheel detail panel open">
+  <br><em>Point & Scroll — scroll wheel detail panel with per-setting controls</em>
+</p>
+
+<p align="center">
+  <img src="images/settings-page.jpeg" width="800" alt="Settings page with device info, toggles, and buttons">
+  <br><em>Settings page — device info, debug logging toggle, and bug report button</em>
+</p>
+
+<p align="center">
+  <img src="images/easy-switch-page.jpeg" width="800" alt="Easy-Switch page with back view and channel list">
+  <br><em>Easy-Switch page — back view of device with paired host channel list</em>
+</p>

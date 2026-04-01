@@ -80,13 +80,23 @@ rm /tmp/logitune.lock
 The application window is organized into four main areas:
 
 <p align="center">
-  <img src="images/settings-page.jpeg" width="720" alt="Logitune Settings page">
-  <br><sub>Settings page with debug logging toggle and bug report button</sub>
+  <img src="images/buttons-page.jpeg" width="800" alt="Buttons page with device render and hotspot callouts">
+  <br><em>Buttons page — interactive device render with hotspot callouts for each configurable button</em>
 </p>
 
 <p align="center">
-  <img src="images/point-scroll-page.jpeg" width="720" alt="Point & Scroll page">
-  <br><sub>Point & Scroll page showing DPI slider, SmartShift, scroll, and thumb wheel controls</sub>
+  <img src="images/point-scroll-page.jpeg" width="800" alt="Point & Scroll page with DPI, SmartShift, and scroll controls">
+  <br><em>Point & Scroll page — DPI slider, SmartShift toggle, hi-res scroll, and thumb wheel mode</em>
+</p>
+
+<p align="center">
+  <img src="images/settings-page.jpeg" width="800" alt="Settings page with device info, toggles, and buttons">
+  <br><em>Settings page — device info, debug logging toggle, and bug report button</em>
+</p>
+
+<p align="center">
+  <img src="images/easy-switch-page.jpeg" width="800" alt="Easy-Switch page with back view and channel list">
+  <br><em>Easy-Switch page — back view of device with paired host channel list</em>
 </p>
 
 ### 📋 Sidebar Navigation

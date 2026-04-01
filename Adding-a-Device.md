@@ -337,6 +337,11 @@ QList<HotspotDescriptor> MxMaster3sDescriptor::buttonHotspots() const
 | `-2` | 🔄 Thumb wheel (horizontal) |
 | `-3` | ⚙️ Scroll wheel side (mode switch area) |
 
+<p align="center">
+  <img src="images/buttons-page.jpeg" width="800" alt="Buttons page with device render and hotspot callouts">
+  <br><em>What a completed device descriptor produces — the Buttons page renders the device image and overlays a hotspot callout for each entry in <code>buttonHotspots()</code></em>
+</p>
+
 ## 📋 Step 6: Register in DeviceRegistry
 
 Edit `src/core/DeviceRegistry.cpp`:
