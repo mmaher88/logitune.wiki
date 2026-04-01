@@ -69,12 +69,21 @@
 |:-------|:----|:-----------|:-------|
 | ✅ MX Master 3S | `0xb034` | Bolt / Bluetooth | **Fully supported** |
 
-### 🖥️ Supported Desktop Environments
+### 🖥️ Desktop Environment Support
 
-| DE | Compositor | Focus Tracking | Status |
-|:---|:-----------|:---------------|:-------|
-| ✅ KDE Plasma 6 | KWin | KWin script via D-Bus | **Fully supported** |
-| ⚠️ Generic (X11) | Any | Polling fallback | Basic support |
+| Feature | KDE Plasma 6 | GNOME | XFCE / Cinnamon | Hyprland / Sway | Other |
+|---------|:---:|:---:|:---:|:---:|:---:|
+| Button remapping | ✅ | ✅ | ✅ | ✅ | ✅ |
+| DPI / SmartShift / Scroll | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Thumb wheel modes | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Gesture actions | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Per-app profiles | ✅ | 🔜 Planned | ❌ | ❌ | ❌ |
+| Auto profile switching | ✅ | 🔜 Planned | ❌ | ❌ | ❌ |
+| Block shortcuts during capture | ✅ | 🔜 Planned | ❌ | ❌ | ❌ |
+| System tray | ✅ | ✅ | ✅ | ✅ | ✅ |
+
+> [!NOTE]
+> All device configuration works on **every DE** — it's pure HID++ over hidraw. Per-app profile switching requires desktop-specific integration for window focus tracking.
 
 > [!IMPORTANT]
 > Want to add support for your device or desktop environment? Check out [Adding a Device](Adding-a-Device) and [Adding a Desktop Environment](Adding-a-Desktop-Environment) for step-by-step guides.
