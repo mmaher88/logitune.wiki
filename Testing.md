@@ -412,6 +412,7 @@ All tests run with `QT_QPA_PLATFORM=offscreen` (no display server required).
 | `test_action_model.cpp` | ActionModel catalog, indexForName, payloadForName |
 | `test_device_model.cpp` | DeviceModel display values, settings relay |
 | `test_wmclass_resolution.cpp` | Desktop file resolution logic |
+| `test_desktop_factory.cpp` | Desktop environment detection (KDE/GNOME/Generic) |
 | `test_app_controller.cpp` | AppController init, wireSignals, device setup |
 | `test_profile_switching.cpp` | Focus change triggers profile switch |
 | `test_profile_persistence.cpp` | Profile save/load round-trip |

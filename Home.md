@@ -30,7 +30,7 @@ The UI is modeled after Logitech's Options+ application — a sidebar navigation
 | [Building](Building) | Build from source, native packages, devcontainer, CI |
 | [Architecture](Architecture) | System design, signal flow, MVVM, HID++ protocol layer |
 | [Adding a Device](Adding-a-Device) | Step-by-step guide to adding support for a new Logitech device |
-| [Adding a Desktop Environment](Adding-a-Desktop-Environment) | How to add GNOME, Hyprland, or other DE support |
+| [Adding a Desktop Environment](Adding-a-Desktop-Environment) | KDE + GNOME implementation details, how to add Hyprland or other DEs |
 | [Testing](Testing) | Test philosophy, tiers, infrastructure, how to write tests |
 | [Contributing](Contributing) | Fork workflow, code style, commit format, PR checklist |
 | [HID++ Protocol](HID++-Protocol) | Deep dive into HID++ 2.0, feature discovery, report format |
@@ -50,4 +50,5 @@ Logitune is in early development. The MX Master 3S is the first and currently on
 | DE | Compositor | Focus Tracking | Status |
 |----|-----------|----------------|--------|
 | KDE Plasma 6 | KWin | KWin script via D-Bus | Fully supported |
-| Generic (X11) | Any | Polling fallback | Basic support |
+| GNOME 42+ (Wayland) | Mutter | Shell extension via D-Bus | Fully supported |
+| Generic (X11/other) | Any | None (device config only) | Basic support |

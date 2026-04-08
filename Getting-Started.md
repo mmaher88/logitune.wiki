@@ -2,43 +2,61 @@
 
 ## Installation
 
-Download the latest package for your distribution from the [Releases](https://github.com/logitune/logitune/releases) page.
-
-### Ubuntu / Debian
+### Ubuntu 24.04 (OBS repo)
 
 ```bash
-sudo apt install ./logitune-VERSION_amd64.deb
+echo 'deb http://download.opensuse.org/repositories/home:/mmaher88:/logitune/xUbuntu_24.04/ /' \
+  | sudo tee /etc/apt/sources.list.d/logitune.list
+curl -fsSL https://download.opensuse.org/repositories/home:mmaher88:logitune/xUbuntu_24.04/Release.key \
+  | gpg --dearmor | sudo tee /etc/apt/trusted.gpg.d/logitune.gpg > /dev/null
+sudo apt update && sudo apt install logitune
 ```
 
-### Fedora
+### Fedora 42 (OBS repo)
 
 ```bash
-sudo dnf install logitune-VERSION.rpm
+sudo dnf config-manager addrepo --from-repofile=https://download.opensuse.org/repositories/home:mmaher88:logitune/Fedora_42/home:mmaher88:logitune.repo
+sudo dnf install logitune
 ```
 
 ### Arch Linux (AUR)
 
 ```bash
-makepkg -si
-```
-
-Or using an AUR helper:
-
-```bash
 yay -S logitune
 ```
 
-Native packages automatically install udev rules and set device permissions — no manual `udevadm` steps needed.
+Or build from source:
+
+```bash
+bash scripts/package-arch.sh
+sudo pacman -U logitune-*.pkg.tar.zst
+```
+
+### Manual package install
+
+Download from the [Releases](https://github.com/mmaher88/logitune/releases) page:
+
+```bash
+# Ubuntu/Debian
+sudo apt install ./logitune-VERSION_amd64.deb
+
+# Fedora
+sudo dnf install logitune-VERSION.rpm
+```
+
+Native packages automatically install udev rules and set device permissions — no manual `udevadm` steps needed. On GNOME, the Shell extension for focus tracking is also installed automatically.
 
 ### From Source
 
 See [Building](Building) for full instructions. The short version:
 
 ```bash
-git clone https://github.com/logitune/logitune.git
+git clone https://github.com/mmaher88/logitune.git
 cd logitune
-make build
-make install
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+cmake --build build
+sudo cmake --install build
+logitune
 ```
 
 ## First Run
@@ -79,6 +97,22 @@ logitune --debug
 # or, if running from the build directory:
 ./build/src/app/logitune --debug
 ```
+
+### GNOME-Specific Setup
+
+On GNOME Wayland, Logitune uses a Shell extension for focus tracking (per-app profile switching). On first run:
+
+1. The app detects your GNOME Shell version and installs the correct extension variant (v42 for GNOME 42-44, v45 for GNOME 45+) to `~/.local/share/gnome-shell/extensions/logitune-focus@logitune.com/`
+2. The extension is enabled automatically via D-Bus
+3. A **Shell restart may be required** for the extension to take effect — log out and back in, or press Alt+F2 and type `r` (X11 only)
+
+You can verify the extension is active:
+
+```bash
+gnome-extensions list --enabled | grep logitune
+```
+
+All device configuration (buttons, DPI, scroll, gestures, thumb wheel) works without the extension. The extension is only needed for automatic per-app profile switching on focus change.
 
 ### Single-Instance Guard
 
@@ -152,7 +186,7 @@ Debug logging can also be toggled at runtime from the Settings page.
 3. **Crash recovery** — checks for previous unclean shutdown, offers to file a bug report
 4. **AppController init** — creates DeviceManager, ProfileEngine, models, wires signals
 5. **QML engine load** — registers model singletons, loads `Main.qml`
-6. **Start monitoring** — DeviceManager begins udev scanning and KDE desktop starts focus tracking
+6. **Start monitoring** — DeviceManager begins udev scanning; desktop integration detects DE (KDE/GNOME/Generic) and starts focus tracking
 7. **Device connect** — on first hidraw match, enumerates HID++ features, reads state, creates command queue
 8. **Profile load** — loads or seeds the default profile, applies settings to hardware
 9. **Tray icon** — system tray icon appears with battery info

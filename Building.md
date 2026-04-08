@@ -113,7 +113,11 @@ logitune/
 │   ├── 71-logitune.rules       # udev rules for hidraw + uinput
 │   ├── com.logitune.Logitune.desktop
 │   ├── com.logitune.Logitune.metainfo.xml
-│   └── com.logitune.Logitune.svg
+│   ├── com.logitune.Logitune.svg
+│   └── gnome-extension/        # GNOME Shell extension for focus tracking
+│       ├── metadata.json        # Extension UUID and supported Shell versions
+│       ├── v42/extension.js     # GNOME 42-44 (imports-based API)
+│       └── v45/extension.js     # GNOME 45+ (ES modules API)
 ├── src/
 │   ├── core/                   # Static library: logitune-core
 │   │   ├── CMakeLists.txt
@@ -137,7 +141,9 @@ logitune/
 │   │   │   ├── IInputInjector.h
 │   │   │   └── ITransport.h
 │   │   ├── desktop/
-│   │   │   ├── KDeDesktop.cpp/h    # KDE/KWin integration
+│   │   │   ├── LinuxDesktopBase.cpp/h  # Shared .desktop resolution + app listing
+│   │   │   ├── KDeDesktop.cpp/h        # KDE/KWin integration
+│   │   │   ├── GnomeDesktop.cpp/h      # GNOME Shell extension integration
 │   │   │   └── GenericDesktop.cpp/h
 │   │   ├── input/
 │   │   │   └── UinputInjector.cpp/h
@@ -184,11 +190,19 @@ logitune/
 │       ├── HardwareFixture.h
 │       ├── hw_test_main.cpp
 │       └── test_hw_*.cpp       # Hardware integration tests
+├── pkg/
+│   └── obs/                    # OBS packaging files
+│       ├── _service            # Source service config
+│       ├── logitune.spec       # RPM spec (Fedora + openSUSE)
+│       ├── logitune.dsc        # Debian source descriptor
+│       ├── debian.control      # Debian deps
+│       ├── debian.rules        # Debian build rules
+│       └── debian.changelog
 ├── scripts/
 │   ├── pre-push                # Git hook: run all tests before push
 │   └── release.sh
 └── .github/workflows/
-    ├── ci.yml                  # Build + test on push/PR
+    ├── ci.yml                  # Multi-distro build + test on push/PR
     └── release.yml             # Native packages on tag push
 ```
 
@@ -269,20 +283,28 @@ The devcontainer runs headless (`QT_QPA_PLATFORM=offscreen`), so:
 
 ## CI Pipeline
 
-The CI workflow (`.github/workflows/ci.yml`) runs on every push to `master` and every pull request:
+The CI workflow (`.github/workflows/ci.yml`) runs on every push to `master` and every pull request across three distros:
 
 ```mermaid
-graph LR
-    A[Push / PR] --> B[Install Dependencies]
-    B --> C[Configure CMake]
-    C --> D[Build]
-    D --> E[C++ Tests]
-    D --> F[Tray Tests]
-    D --> G[QML Tests]
-    E --> H{All Pass?}
-    F --> H
-    G --> H
+graph TB
+    A[Push / PR] --> Matrix
+
+    subgraph Matrix["Build Matrix"]
+        Arch[Arch Linux]
+        Fedora[Fedora 42]
+        Ubuntu[Ubuntu 24.04]
+    end
+
+    Arch --> BuildA[Build + Verify Files]
+    Fedora --> BuildF[Build + Verify Files]
+    Ubuntu --> BuildU[Build + Test]
+
+    BuildU --> E[C++ Tests]
+    BuildU --> F[Tray Tests]
+    BuildU --> G[QML Tests]
 ```
+
+Each distro job builds the project and verifies the binary and installed files exist. The Ubuntu job additionally runs all three test tiers with `QT_QPA_PLATFORM=offscreen`.
 
 The release workflow (`.github/workflows/release.yml`) triggers on version tags (`v*`):
 
@@ -297,3 +319,23 @@ graph LR
 ```
 
 It builds native packages for each distro family and creates a GitHub Release with auto-generated release notes.
+
+## OBS (openSUSE Build Service) Packages
+
+Logitune is also published via OBS for one-command installation:
+
+- **Ubuntu 24.04**: `sudo apt install logitune` (after adding the OBS repo)
+- **Fedora 42**: `sudo dnf install logitune` (after adding the OBS repo)
+
+The OBS packaging files are in `pkg/obs/`:
+
+| File | Purpose |
+|------|---------|
+| `_service` | Source service — pulls from GitHub, strips non-release dirs |
+| `logitune.spec` | RPM spec with openSUSE/Fedora conditionals |
+| `logitune.dsc` | Debian source package descriptor |
+| `debian.control` | Debian build/runtime dependencies |
+| `debian.rules` | Debian build rules (skips hardware tests) |
+| `debian.changelog` | Debian changelog |
+
+See [Getting Started](Getting-Started) for the full install commands.

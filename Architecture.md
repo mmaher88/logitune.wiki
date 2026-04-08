@@ -36,7 +36,9 @@ graph TB
 
         subgraph "Desktop Integration"
             IDesktop[IDesktopIntegration]
+            LDB[LinuxDesktopBase]
             KDE[KDeDesktop]
+            Gnome[GnomeDesktop]
             Generic[GenericDesktop]
         end
 
@@ -81,8 +83,11 @@ graph TB
     HR --> hidraw
 
     KDE --> dbus
-    IDesktop -.-> KDE
-    IDesktop -.-> Generic
+    Gnome --> dbus
+    IDesktop -.-> LDB
+    LDB -.-> KDE
+    LDB -.-> Gnome
+    LDB -.-> Generic
 
     AE --> IInject
     IInject -.-> Uinput
@@ -136,14 +141,15 @@ sequenceDiagram
     AC->>PE: cachedProfile(profileName)
     AC->>PE: setHardwareProfile(profileName)
     AC->>AC: applyProfileToHardware(profile)
+    AC->>DMgr: flushCommandQueue()
     
-    par Apply all settings
-        AC->>DMgr: divertButton(CID, divert, rawXY) [for each button]
-        AC->>DMgr: setDPI(value)
-        AC->>DMgr: setSmartShift(enabled, threshold)
-        AC->>DMgr: setScrollConfig(hiRes, invert)
-        AC->>DMgr: setThumbWheelMode(mode, invert)
-    end
+    Note over AC: Settings first (immediate effect)
+    AC->>DMgr: setDPI(value)
+    AC->>DMgr: setSmartShift(enabled, threshold)
+    AC->>DMgr: setScrollConfig(hiRes, invert)
+    AC->>DMgr: setThumbWheelMode(mode, invert)
+    Note over AC: Then button diversions (skip non-configurable)
+    AC->>DMgr: divertButton(CID, divert, rawXY) [for each configurable button]
     
     Note over DMgr: Each setter enqueues via CommandQueue
     
@@ -499,12 +505,25 @@ classDiagram
         +activeWindowChanged(wmClass, title) signal
     }
 
+    class LinuxDesktopBase {
+        <<abstract>>
+        +runningApplications() QVariantList
+        #desktopDirs() QStringList
+        #resolveDesktopFile(resourceClass) QString
+        #m_resolveCache : QHash
+    }
+
     class KDeDesktop {
         +focusChanged(resourceClass, title, desktopFileName)
-        -resolveDesktopFile(resourceClass) QString
         -m_kwin : QDBusInterface
         -m_pollTimer : QTimer
-        -m_resolveCache : QHash
+    }
+
+    class GnomeDesktop {
+        +focusChanged(appId, title)
+        -ensureExtensionInstalled() bool
+        -detectShellMajorVersion() int
+        -m_lastAppId : QString
     }
 
     class GenericDesktop {
@@ -512,9 +531,13 @@ classDiagram
         +available() bool
     }
 
-    IDesktopIntegration <|-- KDeDesktop
-    IDesktopIntegration <|-- GenericDesktop
+    IDesktopIntegration <|-- LinuxDesktopBase
+    LinuxDesktopBase <|-- KDeDesktop
+    LinuxDesktopBase <|-- GnomeDesktop
+    LinuxDesktopBase <|-- GenericDesktop
 ```
+
+`LinuxDesktopBase` extracts shared logic: `.desktop` file directory scanning, `resolveDesktopFile()` lookup (by filename component and `StartupWMClass`), result caching, and the `runningApplications()` implementation.
 
 ### KDE Focus Tracking
 
@@ -543,6 +566,31 @@ sequenceDiagram
 
     KDE->>AC: activeWindowChanged(appId, title)
 ```
+
+### GNOME Focus Tracking
+
+GnomeDesktop uses a GNOME Shell extension that sends D-Bus callbacks on focus change. Two extension variants are shipped to cover the GNOME API break at version 45:
+
+```mermaid
+sequenceDiagram
+    participant Shell as GNOME Shell
+    participant Ext as Shell Extension
+    participant DBus as D-Bus Session Bus
+    participant Gnome as GnomeDesktop
+    participant AC as AppController
+
+    Note over Gnome: start():<br/>1. Check Wayland session<br/>2. Detect Shell version via D-Bus<br/>3. Copy correct extension variant (v42/v45)<br/>4. Enable extension<br/>5. Register com.logitune.app D-Bus service
+
+    Shell->>Ext: notify::focus-window
+    Ext->>Ext: Resolve app ID:<br/>1. sandboxed_app_id (Flatpak)<br/>2. WindowTracker app ID<br/>3. wm_class fallback
+    Ext->>DBus: call local.Logitune.logitune.GnomeDesktop.focusChanged(appId, title)
+    DBus->>Gnome: focusChanged(appId, title)
+
+    Gnome->>Gnome: resolveDesktopFile(appId) if no dots in appId
+    Gnome->>AC: activeWindowChanged(resolved, title)
+```
+
+The extension ships in `data/gnome-extension/` with `v42/extension.js` (imports-based) and `v45/extension.js` (ES modules). On first run, the correct variant is copied to the user's extension directory and enabled via `org.gnome.Shell.Extensions.EnableExtension` D-Bus call.
 
 ### Window Identity Resolution
 
@@ -789,7 +837,7 @@ AppController accepts optional `IDesktopIntegration*` and `IInputInjector*` in i
 AppController(IDesktopIntegration *desktop, IInputInjector *injector, QObject *parent = nullptr);
 ```
 
-- If `nullptr` is passed (production), it creates `KDeDesktop` and `UinputInjector` internally
+- If `nullptr` is passed (production), it detects the DE via `XDG_CURRENT_DESKTOP` and creates the appropriate integration (`KDeDesktop`, `GnomeDesktop`, or `GenericDesktop`) and `UinputInjector` internally
 - In tests, `MockDesktop` and `MockInjector` are injected for deterministic behavior
 - The injected pointers are **not owned** by AppController (raw pointers); internally created ones are held in `unique_ptr`
 
