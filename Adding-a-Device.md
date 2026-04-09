@@ -36,8 +36,30 @@ public:
     virtual int maxDpi() const = 0;
     virtual int dpiStep() const = 0;
     virtual int easySwitchSlots() const = 0;
+
+    // Basename of the QML render component for this device
+    // (e.g. "MxMaster3sRender"). Must match a file under
+    // src/app/qml/devices/<basename>.qml.
+    virtual QString renderComponent() const = 0;
 };
 ```
+
+## Architecture: Per-Device QML Render
+
+Every device has its **own QML render component** under `src/app/qml/devices/<DeviceName>Render.qml`. The shared `DeviceRender.qml` is a thin `Loader` that delegates to the correct render based on `DeviceModel.renderComponent` (which calls the descriptor's `renderComponent()` method).
+
+This means each device can:
+
+- Use its own PNG assets (front/side/back views)
+- Define its own hotspot positions and click zones
+- Support completely different layouts (a keyboard render would look nothing like a mouse render)
+
+The per-device render QML must:
+
+- Accept a `view` property (`"front"`, `"side"`, `"back"`) and map it to its own image paths
+- Accept a `showHotspots` property (bool)
+- Expose `paintedX`, `paintedY`, `paintedW`, `paintedH` read-only properties (the actual painted image area, for pages that position callouts)
+- Emit `buttonClicked(int buttonId)` when a hotspot is clicked
 
 ### Key Structs
 
@@ -157,6 +179,7 @@ public:
     int maxDpi() const override;
     int dpiStep() const override;
     int easySwitchSlots() const override;
+    QString renderComponent() const override;
 };
 
 } // namespace logitune
@@ -262,6 +285,12 @@ int MxAnywhere3sDescriptor::dpiStep() const { return 50; }
 
 int MxAnywhere3sDescriptor::easySwitchSlots() const { return 3; }
 
+QString MxAnywhere3sDescriptor::renderComponent() const
+{
+    // Basename of the QML render file under src/app/qml/devices/
+    return QStringLiteral("MxAnywhere3sRender");
+}
+
 } // namespace logitune
 ```
 
@@ -327,7 +356,131 @@ Scroll hotspots use negative `buttonIndex` values to indicate they are not butto
 - `-2` — thumb wheel (horizontal)
 - `-3` — scroll wheel side (mode switch area)
 
-## Step 6: Register in DeviceRegistry
+## Step 6: Create the Device's QML Render Component
+
+Every device has its own QML render file under `src/app/qml/devices/<DeviceName>Render.qml`. This file defines:
+
+- Which PNG asset to show for each view (`front`/`side`/`back`)
+- Where the **clickable zones** are (rectangles covering each button for click detection)
+- Where the **hotspot dots** are (the visible teal circles on the render)
+
+The shared `DeviceRender.qml` delegates to this file via a `Loader`, so all page-level code (ButtonsPage, PointScrollPage) stays device-agnostic.
+
+Create `src/app/qml/devices/MxAnywhere3sRender.qml`:
+
+```qml
+import QtQuick
+import Logitune
+
+Item {
+    id: root
+
+    implicitWidth:  280
+    implicitHeight: 414
+
+    signal buttonClicked(int buttonId)
+
+    // "front" | "side" | "back" — page picks which view to show
+    property string view: "front"
+    property bool showHotspots: true
+
+    readonly property var _sources: ({
+        "front": "qrc:/Logitune/qml/assets/mx-anywhere-3s.png",
+        "side":  "qrc:/Logitune/qml/assets/mx-anywhere-3s-side.png",
+        "back":  "qrc:/Logitune/qml/assets/mx-anywhere-3s-back.png"
+    })
+
+    // Painted-rect properties — actual rendered area after PreserveAspectFit.
+    // Pages reference these to position callout cards relative to the image.
+    readonly property real paintedX: (width - mouseImage.paintedWidth) / 2
+    readonly property real paintedY: (height - mouseImage.paintedHeight) / 2
+    readonly property real paintedW: mouseImage.paintedWidth
+    readonly property real paintedH: mouseImage.paintedHeight
+
+    Image {
+        id: mouseImage
+        anchors.centerIn: parent
+        width: parent.implicitWidth
+        height: parent.implicitHeight
+        source: root._sources[root.view] || root._sources["front"]
+        fillMode: Image.PreserveAspectFit
+        smooth: true
+        mipmap: true
+    }
+
+    // Button IDs mirror the descriptor's ControlDescriptor::buttonIndex values.
+    readonly property var hotspotPositions: [
+        // Middle click — dot position and click zone as fractions of the painted area
+        { buttonId: 2, dotXPct: 0.65, dotYPct: 0.20,
+          zoneX: 0.55, zoneY: 0.10, zoneW: 0.22, zoneH: 0.15 },
+        // Back
+        { buttonId: 3, dotXPct: 0.40, dotYPct: 0.55,
+          zoneX: 0.28, zoneY: 0.47, zoneW: 0.22, zoneH: 0.14 },
+        // Forward
+        { buttonId: 4, dotXPct: 0.30, dotYPct: 0.40,
+          zoneX: 0.18, zoneY: 0.32, zoneW: 0.22, zoneH: 0.14 },
+        // Shift wheel mode
+        { buttonId: 5, dotXPct: 0.75, dotYPct: 0.38,
+          zoneX: 0.64, zoneY: 0.30, zoneW: 0.18, zoneH: 0.14 },
+    ]
+
+    Repeater {
+        model: root.showHotspots ? root.hotspotPositions.length : 0
+
+        Item {
+            required property int modelData
+            readonly property var hp: root.hotspotPositions[modelData]
+
+            // Invisible click zone
+            MouseArea {
+                x: root.paintedX + hp.zoneX * root.paintedW
+                y: root.paintedY + hp.zoneY * root.paintedH
+                width:  hp.zoneW * root.paintedW
+                height: hp.zoneH * root.paintedH
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.buttonClicked(hp.buttonId)
+            }
+
+            // Visible hotspot dot (teal ring with inner dot)
+            Rectangle {
+                x: root.paintedX + hp.dotXPct * root.paintedW  - 9
+                y: root.paintedY + hp.dotYPct * root.paintedH - 9
+                width: 18; height: 18
+                radius: 9
+                color: "transparent"
+                border.color: Theme.accent
+                border.width: 2
+                opacity: 0.7
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 6; height: 6
+                    radius: 3
+                    color: Theme.accent
+                    opacity: 0.6
+                }
+            }
+        }
+    }
+}
+```
+
+### Finding Hotspot Coordinates
+
+Use an image editor (GIMP, Krita) to find the right `dotXPct`/`dotYPct` values:
+
+1. Open the device PNG (the front or side view you'll use on the Buttons page)
+2. Hover over the center of each button and note the pixel coordinates
+3. Divide by the image dimensions: `dotXPct = pixelX / imageWidth`
+
+For click zones, pick a rectangle slightly larger than the button area so users don't miss:
+
+- `zoneX`, `zoneY` = top-left corner (fraction of image)
+- `zoneW`, `zoneH` = width/height (fraction of image)
+
+You can iterate quickly by editing the QML file directly (Qt reloads it on app restart).
+
+## Step 7: Register in DeviceRegistry
 
 Edit `src/core/DeviceRegistry.cpp`:
 
@@ -346,7 +499,7 @@ DeviceRegistry::DeviceRegistry() {
 // ... rest unchanged
 ```
 
-## Step 7: Add to CMakeLists.txt
+## Step 8: Add to CMakeLists.txt
 
 Edit `src/core/CMakeLists.txt` to include the new descriptor source:
 
@@ -358,7 +511,28 @@ target_sources(logitune-core PRIVATE
 )
 ```
 
-## Step 8: Testing
+Edit `src/app/CMakeLists.txt` to register the QML render file and add the Qt 6.4 resource alias:
+
+```cmake
+qt_add_qml_module(logitune-app-lib
+    # ...
+    QML_FILES
+        # ... existing files ...
+        qml/devices/MxMaster3sRender.qml
+        qml/devices/MxAnywhere3sRender.qml  # Add this
+)
+```
+
+And in the Qt 6.4 resource alias fallback loop (same file):
+
+```cmake
+foreach(_file MxMaster3sRender MxAnywhere3sRender)  # Add new names here
+    set_source_files_properties(qml/devices/${_file}.qml
+        PROPERTIES QT_RESOURCE_ALIAS qml/${_file}.qml)
+endforeach()
+```
+
+## Step 9: Testing
 
 ### Unit Test
 
@@ -375,6 +549,7 @@ TEST(DeviceRegistryTest, MxAnywhere3sRegistered) {
     EXPECT_GT(dev->maxDpi(), dev->minDpi());
     EXPECT_GT(dev->dpiStep(), 0);
     EXPECT_EQ(dev->easySwitchSlots(), 3);
+    EXPECT_EQ(dev->renderComponent(), "MxAnywhere3sRender");
 }
 ```
 
@@ -422,7 +597,7 @@ The `HardwareFixture` will detect the device and run integration tests. Make sur
 - [ ] Hotspots align with the correct buttons
 - [ ] Disconnect/reconnect works cleanly
 
-## Step 9: Notes on PIDs
+## Step 10: Notes on PIDs
 
 A single device may have multiple PIDs:
 
