@@ -39,82 +39,7 @@ signals:
 void activeWindowChanged(const QString &wmClass, const QString &title);
 ```
 
-This signal drives the entire profile switching system. `wmClass` must be a **stable, unique identifier** for the application. On KDE, this is the `.desktop` file's `completeBaseName` (e.g., `org.kde.dolphin`). On GNOME, the Shell extension resolves this from `sandboxed_app_id`, `WindowTracker` app ID, or `wm_class`. On other DEs, it might be the X11 `WM_CLASS` or a Wayland `app_id`.
-
-## Class Hierarchy
-
-All desktop implementations share common `.desktop` file resolution logic via `LinuxDesktopBase`:
-
-```mermaid
-classDiagram
-    class IDesktopIntegration {
-        <<abstract>>
-        +start()
-        +available() bool
-        +desktopName() QString
-        +detectedCompositors() QStringList
-        +blockGlobalShortcuts(bool block)
-        +runningApplications() QVariantList
-        +activeWindowChanged(wmClass, title) signal
-    }
-
-    class LinuxDesktopBase {
-        <<abstract>>
-        +runningApplications() QVariantList
-        #desktopDirs() QStringList
-        #resolveDesktopFile(resourceClass) QString
-        #m_resolveCache : QHash
-    }
-
-    class KDeDesktop {
-        +focusChanged(resourceClass, title, desktopFileName)
-        -m_kwin : QDBusInterface
-        -m_pollTimer : QTimer
-    }
-
-    class GnomeDesktop {
-        +focusChanged(appId, title)
-        -ensureExtensionInstalled() bool
-        -detectShellMajorVersion() int
-        -m_lastAppId : QString
-    }
-
-    class GenericDesktop {
-        +start()
-        +available() bool
-    }
-
-    IDesktopIntegration <|-- LinuxDesktopBase
-    LinuxDesktopBase <|-- KDeDesktop
-    LinuxDesktopBase <|-- GnomeDesktop
-    LinuxDesktopBase <|-- GenericDesktop
-```
-
-### LinuxDesktopBase
-
-`LinuxDesktopBase` (`src/core/desktop/LinuxDesktopBase.h/cpp`) extracts shared logic that all Linux DE implementations need:
-
-- **`desktopDirs()`** — returns the list of directories to scan for `.desktop` files: `/usr/share/applications`, `~/.local/share/applications`, Flatpak paths (`/var/lib/flatpak/exports/share/applications`, `~/.local/share/flatpak/exports/share/applications`), and Snap paths
-- **`resolveDesktopFile(resourceClass)`** — maps a window's resource class to a canonical `.desktop` file baseName, using filename matching and `StartupWMClass` lookup, with results cached in `m_resolveCache`
-- **`runningApplications()`** — scans `.desktop` files for GUI applications (those with `Type=Application` and no `NoDisplay=true`)
-
-## Desktop Detection Factory
-
-`AppController` selects the appropriate desktop integration at startup based on `XDG_CURRENT_DESKTOP`:
-
-```cpp
-QString xdgDesktop = QProcessEnvironment::systemEnvironment()
-                         .value("XDG_CURRENT_DESKTOP");
-if (xdgDesktop.contains("KDE", Qt::CaseInsensitive)) {
-    m_ownedDesktop = std::make_unique<KDeDesktop>();
-} else if (xdgDesktop.contains("GNOME", Qt::CaseInsensitive)) {
-    m_ownedDesktop = std::make_unique<GnomeDesktop>();
-} else {
-    m_ownedDesktop = std::make_unique<GenericDesktop>();
-}
-```
-
-In tests, a `MockDesktop` is injected via the constructor instead.
+This signal drives the entire profile switching system. `wmClass` must be a **stable, unique identifier** for the application. On KDE, this is the `.desktop` file's `completeBaseName` (e.g., `org.kde.dolphin`). On other DEs, it might be the X11 `WM_CLASS` or a Wayland `app_id`.
 
 ## Existing Implementations
 
@@ -124,77 +49,170 @@ The KDE implementation (`src/core/desktop/KDeDesktop.h/cpp`) uses:
 
 1. **KWin Script** — a JavaScript snippet loaded into KWin via D-Bus that calls back on `workspace.windowActivated`
 2. **D-Bus callback** — the script calls `com.logitune.app /FocusWatcher focusChanged(resourceClass, title, desktopFileName)`
-3. **Desktop file resolution** — maps `resourceClass` to canonical `.desktop` file baseName (via `LinuxDesktopBase::resolveDesktopFile()`)
+3. **Desktop file resolution** — maps `resourceClass` to canonical `.desktop` file baseName
 4. **kglobalaccel D-Bus** — blocks global shortcuts during keystroke capture
-
-### GnomeDesktop
-
-The GNOME implementation (`src/core/desktop/GnomeDesktop.h/cpp`) uses a GNOME Shell extension with D-Bus callback:
-
-1. **Shell extension** — a JavaScript extension installed into `~/.local/share/gnome-shell/extensions/logitune-focus@logitune.com/` that hooks `global.display.connect('notify::focus-window', ...)`
-2. **Two API versions** — `v42/extension.js` (imports-based, GNOME 42-44) and `v45/extension.js` (ES modules, GNOME 45+)
-3. **D-Bus callback** — the extension calls `com.logitune.app /FocusWatcher local.Logitune.logitune.GnomeDesktop.focusChanged(appId, title)`
-4. **App ID resolution** — the extension tries `sandboxed_app_id` (Flatpak), then `WindowTracker` app ID, then `wm_class`
-5. **Shell.Eval** — blocks global shortcuts during keystroke capture by toggling `Main.layoutManager._startingUp`
-
-#### GNOME Focus Tracking Flow
-
-```mermaid
-sequenceDiagram
-    participant Shell as GNOME Shell
-    participant Ext as Logitune Extension
-    participant DBus as D-Bus Session Bus
-    participant Gnome as GnomeDesktop
-    participant AC as AppController
-
-    Note over Gnome: On start:<br/>1. Check Wayland session<br/>2. Detect Shell version (42+)<br/>3. Install correct extension variant<br/>4. Enable extension via D-Bus<br/>5. Register com.logitune.app service
-
-    Shell->>Ext: notify::focus-window
-    Ext->>Ext: resolve app ID:<br/>1. sandboxed_app_id (Flatpak)<br/>2. WindowTracker app ID<br/>3. wm_class fallback
-    Ext->>DBus: call focusChanged(appId, title)
-    DBus->>Gnome: focusChanged(appId, title)
-
-    Gnome->>Gnome: resolveDesktopFile(appId) if needed
-    Note over Gnome: Dedup: skip if same as m_lastAppId
-
-    Gnome->>AC: activeWindowChanged(resolved, title)
-```
-
-#### Extension Installation
-
-The GNOME extension ships with the package in two variants under `data/gnome-extension/`:
-
-```
-data/gnome-extension/
-  metadata.json          # UUID, name, supported shell versions
-  v42/extension.js       # GNOME 42-44 (imports-based API)
-  v45/extension.js       # GNOME 45+ (ES modules API)
-```
-
-On first run, `GnomeDesktop::ensureExtensionInstalled()`:
-
-1. Detects the Shell major version via `org.gnome.Shell.ShellVersion` D-Bus property
-2. Selects the correct variant (`v42` or `v45`)
-3. Copies `metadata.json` and the correct `extension.js` to `~/.local/share/gnome-shell/extensions/logitune-focus@logitune.com/`
-4. Enables the extension via `org.gnome.Shell.Extensions.EnableExtension` D-Bus call (or `gnome-extensions enable` CLI fallback)
-
-The system package installs both variants to `/usr/share/gnome-shell/extensions/logitune-focus@logitune.com/v42/` and `v45/`. The app copies the correct one to the user directory on first run.
-
-#### D-Bus Interface Name
-
-Qt auto-generates D-Bus interface names from the QApplication name and C++ namespace. Since the app name is "Logitune" (capital L), the auto-generated interface for `GnomeDesktop::focusChanged` is:
-
-```
-local.Logitune.logitune.GnomeDesktop
-```
-
-The extension JavaScript must use this exact interface name.
 
 ### GenericDesktop
 
-The generic fallback (`src/core/desktop/GenericDesktop.h/cpp`) provides a minimal implementation. It inherits `runningApplications()` from `LinuxDesktopBase` but does not implement focus tracking. Used when no specific DE is detected.
+The generic fallback (`src/core/desktop/GenericDesktop.h/cpp`) provides a minimal implementation. It is used when no specific DE is detected.
 
-## Focus Tracking Strategies
+## Step-by-Step: Adding GNOME Support
+
+### Step 1: Create the class
+
+Create `src/core/desktop/GnomeDesktop.h`:
+
+```cpp
+#pragma once
+#include "interfaces/IDesktopIntegration.h"
+#include <QDBusInterface>
+#include <QTimer>
+
+namespace logitune {
+
+class GnomeDesktop : public IDesktopIntegration {
+    Q_OBJECT
+public:
+    explicit GnomeDesktop(QObject *parent = nullptr);
+
+    void start() override;
+    bool available() const override;
+    QString desktopName() const override;
+    QStringList detectedCompositors() const override;
+    void blockGlobalShortcuts(bool block) override;
+    QVariantList runningApplications() const override;
+
+private:
+    bool m_available = false;
+    QString m_lastAppId;
+    QTimer *m_pollTimer = nullptr;
+
+    void pollActiveWindow();
+    QString resolveAppId(const QString &wmClass) const;
+};
+
+} // namespace logitune
+```
+
+### Step 2: Implement focus tracking
+
+Create `src/core/desktop/GnomeDesktop.cpp`:
+
+```cpp
+#include "desktop/GnomeDesktop.h"
+#include "logging/LogManager.h"
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusReply>
+#include <QProcessEnvironment>
+#include <QDir>
+#include <QFileInfo>
+#include <QSettings>
+
+namespace logitune {
+
+GnomeDesktop::GnomeDesktop(QObject *parent)
+    : IDesktopIntegration(parent)
+{
+}
+
+void GnomeDesktop::start()
+{
+    // Check if GNOME Shell is running
+    QDBusInterface shell(
+        QStringLiteral("org.gnome.Shell"),
+        QStringLiteral("/org/gnome/Shell"),
+        QStringLiteral("org.gnome.Shell"),
+        QDBusConnection::sessionBus());
+
+    m_available = shell.isValid();
+    if (!m_available) return;
+
+    // GNOME Shell Extension approach:
+    // Install a GNOME Shell extension that sends D-Bus signals on focus change.
+    // Alternatively, use the GNOME Shell Eval API (deprecated) or
+    // the org.gnome.Shell.Introspect API for window tracking.
+
+    // For now, use polling via org.gnome.Shell.Introspect
+    m_pollTimer = new QTimer(this);
+    m_pollTimer->setInterval(500);
+    connect(m_pollTimer, &QTimer::timeout, this, &GnomeDesktop::pollActiveWindow);
+    m_pollTimer->start();
+}
+
+bool GnomeDesktop::available() const
+{
+    return m_available;
+}
+
+QString GnomeDesktop::desktopName() const
+{
+    return QStringLiteral("GNOME");
+}
+
+QStringList GnomeDesktop::detectedCompositors() const
+{
+    QStringList compositors;
+    const QString desktop = QProcessEnvironment::systemEnvironment()
+                                .value(QStringLiteral("XDG_CURRENT_DESKTOP"));
+    if (desktop.contains(QStringLiteral("GNOME"), Qt::CaseInsensitive))
+        compositors << QStringLiteral("Mutter");
+    return compositors;
+}
+
+void GnomeDesktop::pollActiveWindow()
+{
+    // Option 1: org.gnome.Shell.Introspect.GetWindows
+    // Option 2: GNOME Shell extension with D-Bus callback
+    // Option 3: wlr-foreign-toplevel-management (wlroots-based compositors)
+
+    // This is the scaffold — the actual implementation depends on
+    // which GNOME API is available and stable.
+
+    // Example using Shell.Introspect:
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        QStringLiteral("org.gnome.Shell"),
+        QStringLiteral("/org/gnome/Shell/Introspect"),
+        QStringLiteral("org.gnome.Shell.Introspect"),
+        QStringLiteral("GetWindows"));
+
+    QDBusReply<QVariantMap> reply = QDBusConnection::sessionBus().call(msg);
+    if (!reply.isValid()) return;
+
+    // Find the focused window and extract its app-id
+    // ... parse reply.value() ...
+
+    // QString appId = ...;
+    // if (appId != m_lastAppId) {
+    //     m_lastAppId = appId;
+    //     emit activeWindowChanged(appId, title);
+    // }
+}
+
+void GnomeDesktop::blockGlobalShortcuts(bool block)
+{
+    // GNOME doesn't have a direct D-Bus API for this.
+    // Options:
+    // 1. Use a GNOME Shell extension
+    // 2. Temporarily grab the keyboard via libinput
+    // 3. Leave unimplemented (keystroke capture will work but may trigger shortcuts)
+    Q_UNUSED(block)
+}
+
+QVariantList GnomeDesktop::runningApplications() const
+{
+    // Same approach as KDeDesktop — scan .desktop files
+    // The KDeDesktop implementation is desktop-agnostic for this method
+    // Consider extracting it to a shared utility
+    QVariantList result;
+    // ... scan /usr/share/applications/*.desktop ...
+    return result;
+}
+
+} // namespace logitune
+```
+
+### Step 3: Focus Tracking Strategies
 
 Different DEs offer different APIs for tracking window focus:
 
@@ -206,8 +224,8 @@ graph TB
     end
 
     subgraph "GNOME"
+        Introspect[Shell.Introspect<br/>GetWindows]
         Extension[GNOME Shell Extension<br/>global.display.connect<br/>'notify::focus-window']
-        ExtDBus[D-Bus callback<br/>com.logitune.app /FocusWatcher]
     end
 
     subgraph "Hyprland"
@@ -229,223 +247,104 @@ graph TB
 | DE | Recommended Approach | Latency | Reliability |
 |----|---------------------|---------|-------------|
 | KDE Plasma 6 | KWin script D-Bus callback | <10ms | High (event-driven) |
-| GNOME 42+ | Shell extension D-Bus callback | <10ms | High (event-driven) |
+| GNOME 45+ | Shell.Introspect polling or Extension | ~500ms (poll) / <10ms (extension) | Medium / High |
 | Hyprland | IPC socket subscription | <10ms | High |
 | Sway | IPC subscription | <10ms | High |
 | X11 (any) | `_NET_ACTIVE_WINDOW` via XCB | <10ms | High |
 
-## Window Identity Resolution
+### Step 4: Window Identity Resolution
 
 The trickiest part of desktop integration is resolving a window to a stable application ID. Different compositors report different identifiers:
 
 | Compositor | Identifier | Example |
 |-----------|------------|---------|
 | KWin (Wayland) | `desktopFileName` or `resourceClass` | `org.kde.dolphin` or `dolphin` |
-| Mutter (GNOME) | `sandboxed_app_id`, app ID, or `wm_class` | `org.gnome.Nautilus` |
+| Mutter (GNOME) | `app-id` (from Wayland) | `org.gnome.Nautilus` |
 | Hyprland | `class` | `firefox` |
 | X11 | `WM_CLASS` (instance, class) | `Navigator`, `firefox` |
 
-Logitune normalizes all of these to a `.desktop` file baseName via `LinuxDesktopBase::resolveDesktopFile()`:
+Logitune normalizes all of these to a `.desktop` file baseName. The `resolveDesktopFile()` method in `KDeDesktop` does this by:
 
-1. Checking `desktopFileName` if the compositor provides it directly (KDE)
-2. Using `sandboxed_app_id` for Flatpak apps (GNOME extension)
-3. Searching `.desktop` files for a matching filename component
-4. Searching `.desktop` files for a matching `StartupWMClass`
-5. Falling back to the raw identifier
+1. Checking `desktopFileName` if the compositor provides it directly
+2. Searching `.desktop` files for a matching filename component
+3. Searching `.desktop` files for a matching `StartupWMClass`
+4. Falling back to the raw identifier
 
-Results are cached in `m_resolveCache` to avoid repeated filesystem scans.
+This logic is currently in `KDeDesktop` but is DE-agnostic. Consider extracting it to a shared utility if adding multiple DEs.
 
-## Step-by-Step: Adding Hyprland Support
+### Step 5: Register in AppController
 
-Hyprland is a wlroots-based compositor with a powerful IPC system. Here is a complete guide:
-
-### Step 1: Create the class
-
-Create `src/core/desktop/HyprlandDesktop.h`:
+Edit `src/app/AppController.cpp` to select the right desktop integration:
 
 ```cpp
-#pragma once
-#include "desktop/LinuxDesktopBase.h"
-#include <QLocalSocket>
-
-namespace logitune {
-
-class HyprlandDesktop : public LinuxDesktopBase {
-    Q_OBJECT
-public:
-    explicit HyprlandDesktop(QObject *parent = nullptr);
-
-    void start() override;
-    bool available() const override;
-    QString desktopName() const override;
-    QStringList detectedCompositors() const override;
-    void blockGlobalShortcuts(bool block) override;
-
-private:
-    bool m_available = false;
-    QString m_lastAppId;
-    QLocalSocket *m_socket = nullptr;
-
-    void onSocketReadyRead();
-    QString socketPath() const;
-};
-
-} // namespace logitune
-```
-
-### Step 2: Implement focus tracking
-
-Create `src/core/desktop/HyprlandDesktop.cpp`:
-
-```cpp
-#include "desktop/HyprlandDesktop.h"
-#include "logging/LogManager.h"
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QProcess>
-#include <QProcessEnvironment>
-
-namespace logitune {
-
-HyprlandDesktop::HyprlandDesktop(QObject *parent)
-    : LinuxDesktopBase(parent)
+AppController::AppController(IDesktopIntegration *desktop, IInputInjector *injector, QObject *parent)
+    : QObject(parent)
+    , m_deviceManager(&m_registry)
+    , m_actionExecutor(nullptr)
 {
-}
-
-void HyprlandDesktop::start()
-{
-    // Check Hyprland is running
-    QString sig = QProcessEnvironment::systemEnvironment()
-                      .value(QStringLiteral("HYPRLAND_INSTANCE_SIGNATURE"));
-    if (sig.isEmpty()) {
-        m_available = false;
-        return;
+    if (desktop) {
+        m_desktop = desktop;
+    } else {
+        // Detect desktop environment and create appropriate integration
+        QString xdgDesktop = QProcessEnvironment::systemEnvironment()
+                                 .value("XDG_CURRENT_DESKTOP");
+        if (xdgDesktop.contains("KDE", Qt::CaseInsensitive)) {
+            m_ownedDesktop = std::make_unique<KDeDesktop>();
+        } else if (xdgDesktop.contains("GNOME", Qt::CaseInsensitive)) {
+            m_ownedDesktop = std::make_unique<GnomeDesktop>();
+        } else {
+            m_ownedDesktop = std::make_unique<GenericDesktop>();
+        }
+        m_desktop = m_ownedDesktop.get();
     }
-
-    // Connect to Hyprland IPC event socket (socket2)
-    m_socket = new QLocalSocket(this);
-    connect(m_socket, &QLocalSocket::readyRead,
-            this, &HyprlandDesktop::onSocketReadyRead);
-    m_socket->connectToServer(socketPath());
-
-    m_available = m_socket->waitForConnected(2000);
-    if (m_available)
-        qCInfo(lcFocus) << "Hyprland desktop integration started";
-}
-
-QString HyprlandDesktop::socketPath() const
-{
-    QString sig = QProcessEnvironment::systemEnvironment()
-                      .value(QStringLiteral("HYPRLAND_INSTANCE_SIGNATURE"));
-    QString xdgRuntime = QProcessEnvironment::systemEnvironment()
-                             .value(QStringLiteral("XDG_RUNTIME_DIR"));
-    return xdgRuntime + "/hypr/" + sig + "/.socket2.sock";
-}
-
-void HyprlandDesktop::onSocketReadyRead()
-{
-    while (m_socket->canReadLine()) {
-        QString line = QString::fromUtf8(m_socket->readLine()).trimmed();
-        // Hyprland events: "activewindow>>CLASS,TITLE"
-        if (!line.startsWith(QStringLiteral("activewindow>>")))
-            continue;
-
-        QString data = line.mid(14); // skip "activewindow>>"
-        int comma = data.indexOf(',');
-        QString wmClass = (comma > 0) ? data.left(comma) : data;
-        QString title = (comma > 0) ? data.mid(comma + 1) : QString();
-
-        QString resolved = resolveDesktopFile(wmClass);
-        if (resolved == m_lastAppId) continue;
-        m_lastAppId = resolved;
-        emit activeWindowChanged(resolved, title);
-    }
-}
-
-bool HyprlandDesktop::available() const { return m_available; }
-QString HyprlandDesktop::desktopName() const { return QStringLiteral("Hyprland"); }
-
-QStringList HyprlandDesktop::detectedCompositors() const
-{
-    return m_available ? QStringList{QStringLiteral("Hyprland")} : QStringList{};
-}
-
-void HyprlandDesktop::blockGlobalShortcuts(bool block)
-{
-    // Switch to an empty submap to block all shortcuts
-    QProcess::execute(QStringLiteral("hyprctl"),
-        {QStringLiteral("dispatch"), QStringLiteral("submap"),
-         block ? QStringLiteral("logitune_capture") : QStringLiteral("reset")});
-}
-
-} // namespace logitune
-```
-
-### Step 3: Register in the desktop factory
-
-Edit `src/app/AppController.cpp`:
-
-```cpp
-#include "desktop/HyprlandDesktop.h"
-
-// In the constructor, add before the GenericDesktop fallback:
-} else if (QProcessEnvironment::systemEnvironment()
-               .contains("HYPRLAND_INSTANCE_SIGNATURE")) {
-    m_ownedDesktop = std::make_unique<HyprlandDesktop>();
-} else {
-    m_ownedDesktop = std::make_unique<GenericDesktop>();
+    // ... rest unchanged
 }
 ```
 
-### Step 4: Add to CMakeLists.txt
+### Step 6: Add to CMakeLists.txt
 
 Edit `src/core/CMakeLists.txt`:
 
 ```cmake
 target_sources(logitune-core PRIVATE
     # ... existing files ...
-    desktop/HyprlandDesktop.cpp
+    desktop/KDeDesktop.cpp
+    desktop/GenericDesktop.cpp
+    desktop/GnomeDesktop.cpp    # Add this
 )
 ```
 
-### Step 5: Add to focus ignore list
+### Step 7: Testing
 
-In `AppController::onWindowFocusChanged()`, add Hyprland shell components to the ignore list:
+The mock infrastructure is already DE-agnostic. `MockDesktop` implements `IDesktopIntegration` and provides `simulateFocus()` to trigger focus changes in tests. No DE-specific test infrastructure is needed.
 
-```cpp
-static const QSet<QString> kIgnore = {
-    // KDE
-    "plasmashell", "krunner", "org.kde.plasmashell", "org.kde.krunner",
-    // GNOME
-    "gnome-shell", "org.gnome.Shell", "org.gnome.Shell.Extensions",
-    // Hyprland — add any launcher/bar apps that shouldn't trigger profile switches
-};
-```
-
-### Step 6: Testing
-
-The existing `MockDesktop` infrastructure works for all DEs. Add a detection test:
+However, you should add a test for the detection logic:
 
 ```cpp
-TEST(DesktopDetectionTest, HyprlandDetected) {
-    // Set HYPRLAND_INSTANCE_SIGNATURE and verify HyprlandDesktop is created
+TEST(DesktopDetectionTest, GnomeDetected) {
+    // Set XDG_CURRENT_DESKTOP to GNOME and verify GnomeDesktop is created
+    // (This may require environment variable manipulation)
 }
 ```
 
-## Key Lessons from the GNOME Implementation
+### Extracting Shared Utilities
 
-These lessons apply to any new DE integration:
+If you are adding a second DE implementation, consider extracting these shared utilities:
 
-1. **Event-driven > polling** — The GNOME Shell extension with D-Bus callback has <10ms latency. The original polling approach (Shell.Introspect every 500ms) was unreliable and wasteful.
+1. **`resolveDesktopFile()`** — `.desktop` file lookup by resourceClass/StartupWMClass
+2. **`runningApplications()`** — scanning `.desktop` files for GUI applications
+3. **Desktop directory list** — `/usr/share/applications`, `~/.local/share/applications`, Flatpak/Snap paths, etc.
 
-2. **D-Bus interface names are case-sensitive** — Qt auto-generates interface names from the QApplication name. The GNOME extension had to use `local.Logitune.logitune.GnomeDesktop` (capital L) to match.
+These could live in a `DesktopUtils` static class or be moved to the `GenericDesktop` base class.
 
-3. **App ID resolution varies wildly** — Flatpak apps have `sandboxed_app_id`, native apps have `wm_class`, and GNOME's `WindowTracker` provides yet another format. The extension tries all three in order.
+## Outline: Adding Hyprland Support
 
-4. **Extension API versions break** — GNOME 45 moved from `imports.gi` to ES module `import` syntax. Ship both variants and select at runtime based on Shell version.
+Hyprland is a wlroots-based compositor with a powerful IPC system. Here is a brief outline:
 
-5. **System vs user extension paths** — Packages install to `/usr/share/gnome-shell/extensions/` but GNOME Shell loads from `~/.local/share/gnome-shell/extensions/`. The app copies the correct variant on first run.
+1. **Class**: `HyprlandDesktop` extending `IDesktopIntegration`
+2. **Focus tracking**: Subscribe to Hyprland IPC socket (`$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock`) for `activewindow>>` events
+3. **Window identity**: Hyprland reports the `class` property, equivalent to X11 `WM_CLASS`. Run through `resolveDesktopFile()`.
+4. **blockGlobalShortcuts**: Use `hyprctl keyword bind` to temporarily unbind all shortcuts, or use `hyprctl dispatch submap` to switch to an empty submap
+5. **Detection**: Check for `HYPRLAND_INSTANCE_SIGNATURE` environment variable
 
-6. **Flush the command queue on profile switch** — When focus changes rapidly, stale commands from the previous profile can still be in the queue. Call `m_deviceManager.flushCommandQueue()` before applying a new profile.
-
-7. **Send settings before button diversions** — DPI, SmartShift, scroll, and thumb wheel commands should be sent before button divert commands. Settings take effect immediately; button diversions have higher latency and are less critical for the user experience.
+The Hyprland IPC approach would be event-driven (no polling), making it more efficient than the GNOME polling fallback.
